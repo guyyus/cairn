@@ -44,7 +44,7 @@ object ProfileParser {
                 skipped++
                 continue
             }
-            out.add(Profile(item.name, "${item.password}@$ip"))
+            out.add(Profile(item.host, "${item.password}@$ip"))
         }
         return Result(out, skipped)
     }

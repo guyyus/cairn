@@ -162,37 +162,24 @@ class SettingsActivity : Activity() {
         }, Ui.lp(this, 8, 0))
         root.addView(cn, Ui.lp(this, 14, 0))
 
-        // Updates and about.
+        // About.
         val ca = Ui.card(this)
+        ca.addView(heading("О приложении"), Ui.lp(this, 0, 6))
+        ca.addView(Ui.text(this, "Cairn " + MainActivity.APP_VERSION + " · ядро " + MainActivity.CORE_VERSION, 16f, Ui.TEXT, true), Ui.lp(this, 0, 4))
+        ca.addView(muted("Основан на qWDTT (SpaceNeuroX/proxy-turn-vk-android), форк amurcanov. Порт на Android 4 и 5: GuYyus."), Ui.lp(this, 0, 10))
+        ca.addView(Ui.button(this, "GitHub", 0, 0) { openUrl(GITHUB) }, Ui.lp(this, 0, 6))
+        ca.addView(Ui.button(this, "Telegram Cairn", 0, 0) { openUrl(TELEGRAM_CAIRN) }, Ui.lp(this, 0, 6))
+        ca.addView(Ui.button(this, "Telegram DarkBit", 0, 0) { openUrl(TELEGRAM_DARKBIT) }, Ui.lp(this, 0, 6))
         ca.addView(switchRow(
             "Проверять обновления",
-            "Автоматически проверять наличие обновлений при открытии приложения",
+            "При запуске сравнить версию с последним релизом на GitHub",
             store.checkUpdates
-        ) { store.checkUpdates = it }, Ui.lp(this, 0, 0))
-
-        ca.addView(heading("О приложении"), Ui.lp(this, 18, 8))
-        val aboutRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        names.addView(Ui.text(this, "Cairn", 20f, Ui.TEXT, true))
-        names.addView(muted("Версия v" + MainActivity.APP_VERSION + " · ядро " + MainActivity.CORE_VERSION))
-        aboutRow.addView(names, Ui.weight(this, 1f))
-        aboutRow.addView(Ui.button(this, "GitHub", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { openUrl(GITHUB) }, Ui.wrap(this, 0))
-        ca.addView(aboutRow, Ui.lp(this, 6, 0))
-        val linkRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        linkRow.addView(Ui.button(this, "Telegram Cairn", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { openUrl(TELEGRAM_CAIRN) }, Ui.weight(this, 1f, 8))
-        linkRow.addView(Ui.button(this, "Telegram DarkBit", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { openUrl(TELEGRAM_DARKBIT) }, Ui.weight(this, 1f, 0))
-        ca.addView(linkRow, Ui.lp(this, 8, 0))
-        ca.addView(muted("Форк оригинального проекта amurcanov/proxy-turn-vk-android от разработчика SpaceNeuroX."), Ui.lp(this, 10, 0))
-        ca.addView(Ui.text(this, "Портирован на Android 4+5: GuYyus", 13f, Ui.ACCENT), Ui.lp(this, 6, 0))
-
-        updStatus = Ui.text(this, "Не проверяли", 14f, Ui.TEXT, true)
-        ca.addView(updStatus, Ui.lp(this, 12, 0))
+        ) { store.checkUpdates = it }, Ui.lp(this, 12, 0))
+        updStatus = Ui.text(this, "Обновления не проверялись", 14f, Ui.MUTED)
+        ca.addView(updStatus, Ui.lp(this, 10, 0))
         updDetails = muted("")
-        ca.addView(updDetails, Ui.lp(this, 4, 0))
-        ca.addView(Ui.button(this, "Проверить обновления", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { checkUpdates() }, Ui.lp(this, 10, 0))
+        ca.addView(updDetails, Ui.lp(this, 2, 0))
+        ca.addView(Ui.button(this, "Проверить сейчас", 0, 0) { checkUpdates() }, Ui.lp(this, 8, 0))
         root.addView(ca, Ui.lp(this, 14, 0))
 
         val page = ScrollView(this).apply {
@@ -297,7 +284,7 @@ class SettingsActivity : Activity() {
                 try {
                     out = UpdateChecker.fetch(MainActivity.APP_VERSION, MainActivity.CORE_VERSION, 0)
                 } catch (t: Throwable) {
-                    err = t.toString()
+                    err = t.javaClass.simpleName
                 }
             }
             val res = out
@@ -308,10 +295,11 @@ class SettingsActivity : Activity() {
                 if (res != null) {
                     releaseUrl = res.url
                     updStatus.text = if (res.available) "Доступно обновление: " + res.tag else "Установлена последняя версия"
-                    updDetails.text = "Последний тег: " + res.tag + "\nПроверка: " + how
+                    updDetails.text = "Последний релиз: " + res.tag + "\nПроверка: " + how +
+                        (if (res.insecure) "\nAndroid 4: проверка без сертификата" else "")
                 } else {
                     updStatus.text = "Не удалось проверить"
-                    updDetails.text = e ?: ""
+                    updDetails.text = "Нет связи с GitHub" + (if (e != null) " (" + e + ")" else "")
                 }
             }
         }.start()

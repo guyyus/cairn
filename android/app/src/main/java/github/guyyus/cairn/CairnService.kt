@@ -219,6 +219,7 @@ class CairnService : VpnService() {
             lastError = "Ядро не загрузилось: " + CairnLib.error
             return -1
         }
+        Cairn.setServiceClass(CairnService::class.java)
         Cairn.setDebug(1)
         if (supportsTun()) {
             Cairn.setTunMode(if (tunActive) 1 else 0)

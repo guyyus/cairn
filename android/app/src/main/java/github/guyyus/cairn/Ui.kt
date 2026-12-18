@@ -73,7 +73,10 @@ object Ui {
         val holder = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val views = HashMap<String, android.widget.ToggleButton>()
         fun paint(key: String) {
-            for ((k, tb) in views) tb.isChecked = k == key
+            for ((k, tb) in views) {
+                tb.isChecked = k == key
+                tb.typeface = if (k == key) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            }
         }
         for ((key, label) in options) {
             val tb = android.widget.ToggleButton(ctx).apply {

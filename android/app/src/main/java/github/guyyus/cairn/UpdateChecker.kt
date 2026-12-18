@@ -22,10 +22,20 @@ object UpdateChecker {
     private const val API = "https://api.github.com/repos/guyyus/cairn/releases/latest"
     private const val PAGE = "https://github.com/guyyus/cairn/releases"
 
-    class Outcome(val tag: String, val url: String, val available: Boolean)
+    class Outcome(val tag: String, val url: String, val available: Boolean, val insecure: Boolean = false)
 
     /** proxyPort > 0 goes through the local SOCKS proxy; 0 is direct. Throws on any failure. */
+    /** Strict TLS first. On Android 4.x a TLS failure retries without certificate checks; it only reads the version number. */
     fun fetch(appVersion: String, coreVersion: String, proxyPort: Int): Outcome {
+        return try {
+            request(appVersion, coreVersion, proxyPort, insecure = false)
+        } catch (e: javax.net.ssl.SSLException) {
+            if (Build.VERSION.SDK_INT >= 21) throw e
+            request(appVersion, coreVersion, proxyPort, insecure = true)
+        }
+    }
+
+    private fun request(appVersion: String, coreVersion: String, proxyPort: Int, insecure: Boolean): Outcome {
         val url = URL(API)
         val conn = (if (proxyPort > 0) {
             url.openConnection(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", proxyPort)))
@@ -39,7 +49,12 @@ object UpdateChecker {
             conn.setRequestProperty("Accept", "application/vnd.github+json")
             conn.setRequestProperty("User-Agent", "Cairn-Android/$appVersion")
             if (conn is HttpsURLConnection && Build.VERSION.SDK_INT < 21) {
-                conn.sslSocketFactory = Tls12SocketFactory(tls12Base())
+                if (insecure) {
+                    conn.sslSocketFactory = insecureTls()
+                    conn.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
+                } else {
+                    conn.sslSocketFactory = Tls12SocketFactory(tls12Base())
+                }
             }
             val code = conn.responseCode
             if (code !in 200..299) throw IOException("HTTP $code")
@@ -53,10 +68,21 @@ object UpdateChecker {
                 .find("$tag $title")?.groupValues?.get(1)
             val available = (appTag != null && isNewer(appTag, appVersion)) ||
                 (coreTag != null && isNewer(coreTag, coreVersion))
-            return Outcome(tag, html, available)
+            return Outcome(tag, html, available, insecure)
         } finally {
             conn.disconnect()
         }
+    }
+
+    private fun insecureTls(): SSLSocketFactory {
+        val trustAll = arrayOf<javax.net.ssl.TrustManager>(object : javax.net.ssl.X509TrustManager {
+            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
+        })
+        val ctx = SSLContext.getInstance("TLSv1.2")
+        ctx.init(null, trustAll, null)
+        return Tls12SocketFactory(ctx.socketFactory)
     }
 
     private fun tls12Base(): SSLSocketFactory {

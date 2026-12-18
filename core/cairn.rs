@@ -3508,16 +3508,37 @@ pub(crate) mod jni_glue {
         jni::sys::JNI_VERSION_1_6
     }
 
+    static SERVICE_CLASS: std::sync::Mutex<Option<jni::objects::GlobalRef>> = std::sync::Mutex::new(None);
+
+    /// Keeps a global reference to CairnService. Native threads cannot find app classes by name.
+    #[no_mangle]
+    pub extern "system" fn Java_github_guyyus_cairn_Cairn_setServiceClass(
+        mut env: JNIEnv,
+        _this: JObject,
+        cls: jni::objects::JClass,
+    ) {
+        if let Ok(g) = env.new_global_ref(&cls) {
+            if let Ok(mut slot) = SERVICE_CLASS.lock() {
+                *slot = Some(g);
+            }
+        }
+    }
+
     pub fn call_protect_fd(fd: i32) {
         let ptr = JVM_PTR.load(Ordering::SeqCst);
         if ptr.is_null() {
             return;
         }
+        let raw = match SERVICE_CLASS.lock().ok().and_then(|g| g.as_ref().map(|r| r.as_raw())) {
+            Some(r) => r,
+            None => return,
+        };
         unsafe {
             if let Ok(vm) = JavaVM::from_raw(ptr) {
                 if let Ok(mut guard) = vm.attach_current_thread() {
+                    let cls = jni::objects::JClass::from(jni::objects::JObject::from_raw(raw));
                     let _ = guard.call_static_method(
-                        "github/guyyus/cairn/CairnService",
+                        cls,
                         "protectSocketFd",
                         "(I)Z",
                         &[JValue::Int(fd)],

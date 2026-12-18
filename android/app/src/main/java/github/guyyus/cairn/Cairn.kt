@@ -28,4 +28,6 @@ object Cairn {
     external fun setTunFd(fd: Int)
     /** 1 = TUN mode enabled in core, 0 = disabled. */
     external fun setTunMode(on: Int)
+    /** Gives the core a global reference to CairnService, so it can call protectSocketFd from its own threads. */
+    external fun setServiceClass(cls: Class<*>)
 }

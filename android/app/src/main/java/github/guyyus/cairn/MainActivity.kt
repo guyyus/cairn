@@ -204,9 +204,7 @@ class MainActivity : Activity() {
             return
         }
         if (tunOn) {
-            mode = if (validMode(p.mode) == "proxy") "wg" else validMode(p.mode)
             store.mode = mode
-            modeSeg.select(mode)
         }
         val run = Profile(p.name, p.target.trim(), if (tunOn) mode else "proxy")
         if (tunOn) {
