@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package github.guyyus.cairn
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.VpnService
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/** Main screen: Settings, mode, Profiles and Start, then address, masking, and the log buttons. */
+class MainActivity : Activity() {
+    companion object {
+        private const val REQ_VPN = 1001
+        const val APP_VERSION = "0.1.0"
+        const val CORE_VERSION = "0.3.0"
+
+        fun modeName(mode: String): String = when (mode) {
+            "raw" -> "Raw TUN"
+            "proxy" -> "Proxy"
+            else -> "WG TUN"
+        }
+    }
+
+    private val ui = Handler(Looper.getMainLooper())
+    private lateinit var store: Store
+    private lateinit var startBtn: TextView
+    private lateinit var statusText: TextView
+    private lateinit var targetInput: EditText
+    private lateinit var modeSeg: Ui.Segment
+
+    private var mode = "wg"
+    private var pendingProfile: Profile? = null
+
+    private val poll = object : Runnable {
+        override fun run() {
+            refreshStatus()
+            ui.postDelayed(this, 800)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = Store(this)
+        mode = store.mode
+        setContentView(buildRoot())
+        refreshStatus()
+        if (store.checkUpdates) {
+            Thread {
+                try {
+                    val r = UpdateChecker.fetch(APP_VERSION, CORE_VERSION, 0)
+                    if (r.available) ui.post { toast("Доступно обновление: " + r.tag) }
+                } catch (t: Throwable) {
+                }
+            }.start()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        ui.post(poll)
+    }
+
+    override fun onPause() {
+        ui.removeCallbacks(poll)
+        saveTarget()
+        super.onPause()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_VPN) return
+        val p = pendingProfile
+        pendingProfile = null
+        if (resultCode == RESULT_OK && p != null) {
+            launch(p)
+        } else {
+            CairnService.lastError = "Нет разрешения на VPN"
+        }
+    }
+
+    private fun buildRoot(): View {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(20))
+        }
+
+        // Card 1: Settings, mode, Profiles and Start.
+        val c1 = Ui.card(this)
+        c1.addView(Ui.button(this, "Настройки", 0, 0) { openSettings() }, Ui.lp(this, 0, 14))
+        modeSeg = Ui.segment(this, listOf("wg" to "WG", "raw" to "Raw"), mode) { key ->
+            mode = key
+            store.mode = key
+        }
+        c1.addView(modeSeg.view, Ui.lp(this, 0, 14))
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(Ui.button(this, "Профили", 0, 0) { openProfiles() }, Ui.weight(this, 1f, 10))
+        startBtn = Ui.button(this, "Старт", 0, 0) { onStartStop() }
+        row.addView(startBtn, Ui.weight(this, 1.3f))
+        c1.addView(row, Ui.lp(this))
+
+        statusText = Ui.text(this, "Отключено", 14f, Ui.MUTED)
+        c1.addView(statusText, Ui.lp(this, 10, 0))
+        root.addView(c1, Ui.lp(this, 0, 0))
+
+        // Card 2: address.
+        val c2 = Ui.card(this)
+        c2.addView(Ui.text(this, "IP сервера или домен", 13f, Ui.MUTED), Ui.lp(this, 0, 6))
+        targetInput = EditText(this).apply {
+            setText(store.target)
+            hint = "172.234.117.28"
+            textSize = 18f
+            setSingleLine(true)
+            setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) saveTarget() }
+        }
+        c2.addView(targetInput, Ui.lp(this))
+        root.addView(c2, Ui.lp(this, 14, 0))
+
+        // Card 3: masking. Saved only; the core does not use it yet.
+        val c3 = Ui.card(this)
+        c3.addView(Ui.text(this, "Маскировка", 16f, Ui.TEXT, true), Ui.lp(this, 0, 6))
+        val maskSeg = Ui.segment(this, listOf("audio" to "Аудио", "video" to "Видео", "mix" to "Микс"), store.mask) { key ->
+            store.mask = key
+        }
+        c3.addView(maskSeg.view, Ui.lp(this))
+        root.addView(c3, Ui.lp(this, 14, 0))
+
+        // Logs: separate screens, like the old version.
+        val logRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        logRow.addView(Ui.button(this, "Логи", 0, 0) { openLogs(false) }, Ui.weight(this, 1f, 10))
+        logRow.addView(Ui.button(this, "Debug логи", 0, 0) { openLogs(true) }, Ui.weight(this, 1f))
+        root.addView(logRow, Ui.lp(this, 14, 0))
+
+        return ScrollView(this).apply { addView(root) }
+    }
+
+    private fun openProfiles() {
+        saveTarget()
+        startActivity(Intent(this, ProfilesActivity::class.java))
+    }
+
+    private fun openLogs(debug: Boolean) {
+        val i = Intent(this, LogsActivity::class.java)
+        i.putExtra(LogsActivity.EXTRA_DEBUG, debug)
+        startActivity(i)
+    }
+
+    // ---------------- start / stop ----------------
+
+    private fun onStartStop() {
+        if (CairnService.running) {
+            startService(Intent(this, CairnService::class.java).setAction(CairnService.ACTION_STOP))
+            return
+        }
+        if (CairnLib.error != null) {
+            toast("Ядро не загрузилось: " + CairnLib.error)
+            return
+        }
+        val list = store.profiles()
+        if (list.isEmpty()) {
+            toast("Добавьте сервер в Профилях")
+            return
+        }
+        val names = list.map { it.name + "  ·  " + modeName(it.mode) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Выберите профиль")
+            .setItems(names) { _, which -> startWith(list[which]) }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    /** Loads the chosen server into the screen, then starts it. */
+    private fun startWith(p: Profile) {
+        targetInput.setText(p.target)
+        mode = validMode(p.mode)
+        store.mode = mode
+        modeSeg.select(mode)
+        saveTarget()
+        if (p.target.isBlank()) {
+            toast("У профиля не указан адрес")
+            return
+        }
+        val run = Profile(p.name, p.target.trim(), mode)
+        val prep = VpnService.prepare(this)
+        if (prep != null) {
+            pendingProfile = run
+            startActivityForResult(prep, REQ_VPN)
+            return
+        }
+        launch(run)
+    }
+
+    private fun launch(p: Profile) {
+        CairnService.lastError = ""
+        startService(Launch.startIntent(this, store, p))
+    }
+
+    private fun saveTarget() {
+        if (::targetInput.isInitialized) store.target = targetInput.text.toString().trim()
+    }
+
+    private fun openSettings() {
+        saveTarget()
+        startActivity(Intent(this, SettingsActivity::class.java))
+    }
+
+    // ---------------- status ----------------
+
+    private fun refreshStatus() {
+        if (!::startBtn.isInitialized) return
+        val running = CairnService.running
+        val connected = running && coreState() == "connected"
+        startBtn.text = if (running) "Остановить" else "Старт"
+
+        val err = CairnService.lastError
+        statusText.text = when {
+            CairnLib.error != null -> "Ядро не загрузилось"
+            connected -> "Подключено · " + modeName(mode)
+            running -> "Подключение… · " + modeName(mode)
+            err.isNotEmpty() -> err
+            else -> "Отключено"
+        }
+    }
+
+    private fun coreState(): String {
+        if (CairnLib.error != null) return ""
+        return try {
+            org.json.JSONObject(Cairn.statusJson() ?: "").optString("state", "")
+        } catch (t: Throwable) {
+            ""
+        }
+    }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
+}

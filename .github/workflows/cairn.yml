@@ -1,0 +1,121 @@
+name: Build Cairn (Android 4 and 5)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+jobs:
+  build-v4:
+    name: Android 4.1+ (API 16, armeabi-v7a)
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 20.1.5948944   # r20b still ships API 16 compilers
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install NDK r20b
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build core for API 16 (armv7)
+        working-directory: core
+        env:
+          NDK_OLD: ${{ env.NDK_HOME }}
+        run: |
+          chmod +x build.sh
+          ./build.sh android4
+          test -f dist/v4/armeabi-v7a/libcairn.so
+
+      - name: Place native library
+        run: |
+          mkdir -p android/app/src/v4/jniLibs
+          cp -r core/dist/v4/* android/app/src/v4/jniLibs/
+          test -f android/keystore/release.jks
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build signed v4 APK
+        working-directory: android
+        env:
+          KSP: ${{ secrets.KSP }}
+        run: gradle :app:assembleV4Release --no-daemon
+
+      - name: Upload v4 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cairn-android4-apk
+          path: android/app/build/outputs/apk/v4/release/cairn-0.1.0_4.apk
+
+  build-v5:
+    name: Android 5.0+ (API 21, armeabi-v7a + arm64-v8a)
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 25.2.9519653
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install NDK r25c
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build core for API 21 (armv7 + arm64)
+        working-directory: core
+        env:
+          NDK: ${{ env.NDK_HOME }}
+        run: |
+          chmod +x build.sh
+          ./build.sh android5
+          test -f dist/v5/armeabi-v7a/libcairn.so
+          test -f dist/v5/arm64-v8a/libcairn.so
+
+      - name: Place native libraries
+        run: |
+          mkdir -p android/app/src/v5/jniLibs
+          cp -r core/dist/v5/* android/app/src/v5/jniLibs/
+          test -f android/keystore/release.jks
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: Build signed v5 APK
+        working-directory: android
+        env:
+          KSP: ${{ secrets.KSP }}
+        run: gradle :app:assembleV5Release --no-daemon
+
+      - name: Upload v5 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cairn-android5-apk
+          path: android/app/build/outputs/apk/v5/release/cairn-0.1.0_5.apk
