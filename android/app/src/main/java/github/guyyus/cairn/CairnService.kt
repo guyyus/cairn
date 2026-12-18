@@ -53,6 +53,7 @@ class CairnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         currentInstance = this
     }
 
@@ -214,6 +215,10 @@ class CairnService : VpnService() {
         useWg: Boolean,
         tunActive: Boolean
     ): Int {
+        if (CairnLib.error != null) {
+            lastError = "Ядро не загрузилось: " + CairnLib.error
+            return -1
+        }
         Cairn.setDebug(1)
         if (supportsTun()) {
             Cairn.setTunMode(if (tunActive) 1 else 0)

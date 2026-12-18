@@ -40,6 +40,7 @@ class SettingsActivity : Activity() {
     private lateinit var updDetails: TextView
     private var checking = false
     private var releaseUrl = GITHUB + "/releases"
+    private val dnsNotes = ArrayList<TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -69,7 +70,7 @@ class SettingsActivity : Activity() {
         // Connection.
         val cc = Ui.card(this)
         cc.addView(Ui.button(this, "Проверить DNS", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { checkDns() }, Ui.lp(this))
-        cc.addView(pink("Перезапустите туннель, чтобы применить DNS."), Ui.lp(this, 8, 0))
+        cc.addView(dnsNote(), Ui.lp(this, 8, 0))
 
         cc.addView(heading("Режим подключения"), Ui.lp(this, 16, 6))
         cc.addView(muted("Оба варианта — полноценный VPN (весь трафик через туннель), отличается только транспортный протокол. WireGuard — основной, проверенный. Raw — без WireGuard вообще, эксперимент. SOCKS5 — без VPN-разрешения, прокси вручную."))
@@ -144,7 +145,7 @@ class SettingsActivity : Activity() {
         }, Ui.lp(this))
         cn.addView(muted(if (store.dnsProvider == "yandex") "77.88.8.8 · 77.88.8.1 · UDP :53" else "DNS из настроек сети"), Ui.lp(this, 4, 0))
         cn.addView(Ui.button(this, "Проверить DNS", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { checkDns() }, Ui.lp(this, 10, 0))
-        cn.addView(pink("Перезапустите туннель, чтобы применить DNS."), Ui.lp(this, 8, 0))
+        cn.addView(dnsNote(), Ui.lp(this, 8, 0))
 
         cn.addView(switchRow(
             "Автообновление обхода",
@@ -201,7 +202,15 @@ class SettingsActivity : Activity() {
         setContentView(page)
     }
 
+    override fun onResume() {
+        super.onResume()
+        for (t in dnsNotes) t.visibility = if (CairnService.running) View.VISIBLE else View.GONE
+    }
+
     // ---------------- small view helpers ----------------
+
+    /** DNS note, shown only while the tunnel is running. */
+    private fun dnsNote(): TextView = pink("Перезапустите туннель, чтобы применить DNS.").also { dnsNotes.add(it) }
 
     private fun heading(s: String): TextView = Ui.text(this, s, 17f, Ui.TEXT, true)
 

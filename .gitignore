@@ -21,5 +21,6 @@ local.properties
 *.pem
 *.key
 
-# apk tests for me to give through telegram
-apks/*
+# ...
+bot/
+tests/

@@ -13,18 +13,10 @@ fun validMode(m: String): String = if (m == "raw" || m == "proxy") m else "wg"
 
 /** Saved servers and settings, in SharedPreferences "cairn". */
 class Store(context: Context) {
-    companion object {
-        const val FIXED_NAME = "Швейцария :)"
-        const val FIXED_TARGET = "AWGNewssuper@wdtt.webhop.me"
-    }
-
     private val prefs = context.getSharedPreferences("cairn", Context.MODE_PRIVATE)
-    
-    fun profiles(): MutableList<Profile> {
-        val out = mutableListOf(Profile(fixedName, fixedTarget, fixedMode))
-        out.addAll(userProfiles())
-        return out
-    }
+
+    /** Fixed server first, then the user's servers. Indexes match what the UI shows. */
+    fun profiles(): MutableList<Profile> = userProfiles()
 
     private fun userProfiles(): MutableList<Profile> {
         val out = mutableListOf<Profile>()
@@ -47,19 +39,11 @@ class Store(context: Context) {
         prefs.edit().putString("profiles", arr.toString()).apply()
     }
 
-    /** Replaces the server at index. Index 0 is the fixed server. */
+    /** Replaces the server at index. */
     fun setProfile(index: Int, p: Profile) {
-        if (index == 0) {
-            prefs.edit()
-                .putString("fixed_name", p.name)
-                .putString("fixed_target", p.target)
-                .putString("fixed_mode", validMode(p.mode))
-                .apply()
-            return
-        }
         val list = userProfiles()
-        if (index - 1 in list.indices) {
-            list[index - 1] = p
+        if (index in list.indices) {
+            list[index] = p
             saveUserProfiles(list)
         }
     }
@@ -70,27 +54,14 @@ class Store(context: Context) {
         saveUserProfiles(list)
     }
 
-    /** Deletes the server at index. The fixed server (index 0) is never deleted. */
+    /** Deletes the server at index. Every server can be deleted. */
     fun removeProfile(index: Int) {
-        if (index <= 0) return
         val list = userProfiles()
-        if (index - 1 in list.indices) {
-            list.removeAt(index - 1)
+        if (index in list.indices) {
+            list.removeAt(index)
             saveUserProfiles(list)
         }
     }
-
-    var fixedName: String
-        get() = prefs.getString("fixed_name", FIXED_NAME) ?: FIXED_NAME
-        set(v) { prefs.edit().putString("fixed_name", v).apply() }
-
-    var fixedTarget: String
-        get() = prefs.getString("fixed_target", FIXED_TARGET) ?: FIXED_TARGET
-        set(v) { prefs.edit().putString("fixed_target", v).apply() }
-
-    var fixedMode: String
-        get() = validMode(prefs.getString("fixed_mode", "wg") ?: "wg")
-        set(v) { prefs.edit().putString("fixed_mode", validMode(v)).apply() }
 
     /** Address typed on the main screen. */
     var target: String
@@ -108,9 +79,8 @@ class Store(context: Context) {
         set(v) { prefs.edit().putInt("raw_port", v).apply() }
 
     /** Masking choice on the main screen: "audio", "video" or "mix". Saved only. */
-    var mask: String
-        get() = prefs.getString("mask", "mix") ?: "mix"
-        set(v) { prefs.edit().putString("mask", v).apply() }
+    /** Masking is fixed to Mixed; the core does not use it yet. */
+    val mask: String get() = "Mixed"
 
     /** TURN transport: "udp" or "tcp". Saved only. */
     var turnTransport: String

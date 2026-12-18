@@ -104,7 +104,12 @@ class Tls12SocketFactory(private val delegate: SSLSocketFactory) : SSLSocketFact
         enable(delegate.createSocket(address, port, localAddress, localPort))
 
     private fun enable(s: Socket): Socket {
-        if (s is SSLSocket) s.enabledProtocols = arrayOf("TLSv1.2", "TLSv1.1", "TLSv1")
+        if (s is SSLSocket) {
+            s.enabledProtocols = arrayOf("TLSv1.2", "TLSv1.1", "TLSv1")
+            // Android 4.x defaults can leave out the ECDHE suites GitHub needs. Certificates are still checked.
+            val wanted = s.supportedCipherSuites.filter { it.contains("ECDHE") && (it.contains("GCM") || it.contains("CBC")) }
+            if (wanted.isNotEmpty()) s.enabledCipherSuites = wanted.toTypedArray()
+        }
         return s
     }
 }

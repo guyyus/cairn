@@ -48,10 +48,19 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
         store = Store(this)
         mode = store.mode
         setContentView(buildRoot())
         refreshStatus()
+        CrashLog.pending(this)?.let { text ->
+            CrashLog.clear(this)
+            AlertDialog.Builder(this)
+                .setTitle("Прошлый сбой")
+                .setMessage(text)
+                .setPositiveButton("OK", null)
+                .show()
+        }
         if (store.checkUpdates) {
             Thread {
                 try {
@@ -124,14 +133,6 @@ class MainActivity : Activity() {
         c2.addView(targetInput, Ui.lp(this))
         root.addView(c2, Ui.lp(this, 14, 0))
 
-        // Card 3: masking. Saved only; the core does not use it yet.
-        val c3 = Ui.card(this)
-        c3.addView(Ui.text(this, "Маскировка", 16f, Ui.TEXT, true), Ui.lp(this, 0, 6))
-        val maskSeg = Ui.segment(this, listOf("audio" to "Аудио", "video" to "Видео", "mix" to "Микс"), store.mask) { key ->
-            store.mask = key
-        }
-        c3.addView(maskSeg.view, Ui.lp(this))
-        root.addView(c3, Ui.lp(this, 14, 0))
 
         // Logs: separate screens, like the old version.
         val logRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -169,31 +170,52 @@ class MainActivity : Activity() {
             toast("Добавьте сервер в Профилях")
             return
         }
-        val names = list.map { it.name + "  ·  " + modeName(it.mode) }.toTypedArray()
-        AlertDialog.Builder(this)
+        val names = list.map { it.name + "  ·  " + modeName(it.mode) }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val tun = android.widget.Switch(this).apply {
+            text = "TUN (VPN)"
+            isChecked = true
+        }
+        col.addView(tun, Ui.lp(this, 0, 8))
+        val lv = android.widget.ListView(this)
+        lv.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, names)
+        col.addView(lv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(260)))
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Выберите профиль")
-            .setItems(names) { _, which -> startWith(list[which]) }
+            .setView(col)
             .setNegativeButton("Отмена", null)
-            .show()
+            .create()
+        lv.setOnItemClickListener { _, _, pos, _ ->
+            dialog.dismiss()
+            startWith(list[pos], tun.isChecked)
+        }
+        dialog.show()
     }
 
-    /** Loads the chosen server into the screen, then starts it. */
-    private fun startWith(p: Profile) {
+    /** Loads the chosen server into the screen, then starts it. TUN off runs the profile as a plain SOCKS5 proxy. */
+    private fun startWith(p: Profile, tunOn: Boolean) {
         targetInput.setText(p.target)
-        mode = validMode(p.mode)
-        store.mode = mode
-        modeSeg.select(mode)
         saveTarget()
         if (p.target.isBlank()) {
             toast("У профиля не указан адрес")
             return
         }
-        val run = Profile(p.name, p.target.trim(), mode)
-        val prep = VpnService.prepare(this)
-        if (prep != null) {
-            pendingProfile = run
-            startActivityForResult(prep, REQ_VPN)
-            return
+        if (tunOn) {
+            mode = if (validMode(p.mode) == "proxy") "wg" else validMode(p.mode)
+            store.mode = mode
+            modeSeg.select(mode)
+        }
+        val run = Profile(p.name, p.target.trim(), if (tunOn) mode else "proxy")
+        if (tunOn) {
+            val prep = VpnService.prepare(this)
+            if (prep != null) {
+                pendingProfile = run
+                startActivityForResult(prep, REQ_VPN)
+                return
+            }
         }
         launch(run)
     }

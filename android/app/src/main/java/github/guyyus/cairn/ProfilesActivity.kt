@@ -14,7 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
-/** Server profiles: list, add, edit, delete (the fixed profile cannot be deleted), import. */
+/** Server profiles: list, add, edit, delete, import. */
 class ProfilesActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var store: Store
@@ -90,8 +90,8 @@ class ProfilesActivity : Activity() {
             val addr = if (p.target.isEmpty()) "адрес не указан" else p.target
             row.addView(Ui.text(this, MainActivity.modeName(p.mode) + " · " + addr, 13f, Ui.MUTED))
             val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            btns.addView(Ui.button(this, "Изменить", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { editProfile(i) }, Ui.wrap(this, if (i > 0) 8 else 0))
-            if (i > 0) {
+            btns.addView(Ui.button(this, "Изменить", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { editProfile(i) }, Ui.wrap(this, 8))
+            run {
                 btns.addView(Ui.button(this, "Удалить", Ui.BTN, Ui.BAD, Ui.BTN_LINE) { confirmDelete(i) }, Ui.wrap(this, 0))
             }
             row.addView(btns, Ui.lp(this, 8, 0))
