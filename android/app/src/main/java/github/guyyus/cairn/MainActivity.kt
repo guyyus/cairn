@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var statusText: TextView
     private lateinit var targetInput: EditText
     private lateinit var modeSeg: Ui.Segment
+    private lateinit var lastLog: TextView
 
     private var mode = "wg"
     private var pendingProfile: Profile? = null
@@ -60,15 +62,6 @@ class MainActivity : Activity() {
                 .setMessage(text)
                 .setPositiveButton("OK", null)
                 .show()
-        }
-        if (store.checkUpdates) {
-            Thread {
-                try {
-                    val r = UpdateChecker.fetch(APP_VERSION, CORE_VERSION, 0)
-                    if (r.available) ui.post { toast("Доступно обновление: " + r.tag) }
-                } catch (t: Throwable) {
-                }
-            }.start()
         }
     }
 
@@ -139,6 +132,9 @@ class MainActivity : Activity() {
         logRow.addView(Ui.button(this, "Логи", 0, 0) { openLogs(false) }, Ui.weight(this, 1f, 10))
         logRow.addView(Ui.button(this, "Debug логи", 0, 0) { openLogs(true) }, Ui.weight(this, 1f))
         root.addView(logRow, Ui.lp(this, 14, 0))
+
+        lastLog = Ui.text(this, "Логов пока нет", 12f, Ui.MUTED)
+        root.addView(lastLog, Ui.lp(this, 14, 0))
 
         return ScrollView(this).apply { addView(root) }
     }
@@ -239,6 +235,7 @@ class MainActivity : Activity() {
         val running = CairnService.running
         val connected = running && coreState() == "connected"
         startBtn.text = if (running) "Остановить" else "Старт"
+        lastLog.text = lastLogLine()
 
         val err = CairnService.lastError
         statusText.text = when {
@@ -247,6 +244,17 @@ class MainActivity : Activity() {
             running -> "Подключение… · " + modeName(mode)
             err.isNotEmpty() -> err
             else -> "Отключено"
+        }
+    }
+
+    /** Newest log line, shown under the log buttons so the screen is not empty. */
+    private fun lastLogLine(): String {
+        if (CairnLib.error != null) return "Ядро не загрузилось"
+        return try {
+            val arr = org.json.JSONArray(Cairn.logsJson() ?: "[]")
+            if (arr.length() == 0) "Логов пока нет" else arr.optJSONObject(arr.length() - 1)?.optString("line", "") ?: ""
+        } catch (t: Throwable) {
+            ""
         }
     }
 

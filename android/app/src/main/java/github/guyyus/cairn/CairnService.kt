@@ -258,11 +258,7 @@ class CairnService : VpnService() {
             val wgAvailable = supportsWg()
             val tunAvailable = supportsTun()
             val useTun = tunRequested && tunAvailable
-            val firstWg = when {
-                prefMode == "wireguard" -> wgAvailable
-                prefMode == "raw" -> false
-                else -> false
-            }
+            val firstWg = false // Raw first; WireGuard is the fallback
             activeMode = if (useTun) "tun" else if (firstWg) "wireguard" else "raw"
 
             var thrown: String? = null
@@ -273,7 +269,7 @@ class CairnService : VpnService() {
                 -1
             }
 
-            if (rc < 0 && !firstWg && wgAvailable && prefMode != "raw" && running) {
+            if (rc < 0 && !firstWg && wgAvailable && running) {
                 val errNow = thrown ?: (try { Cairn.lastError() } catch (ignored: Throwable) { null }).orEmpty()
                 if (!errNow.contains("Пароль отклонён")) {
                     activeMode = if (useTun) "tun" else "wireguard"
@@ -291,9 +287,10 @@ class CairnService : VpnService() {
             }
 
             if (rc < 0) {
-                lastError = thrown
+                val detail = thrown
                     ?: (try { Cairn.lastError() } catch (ignored: Throwable) { null })
-                    ?: getString(R.string.status_unknown_error)
+                    ?: ""
+                lastError = if (detail.contains("Пароль отклонён")) detail else "Ошибка подключения, проверьте логи"
                 if (lastError.contains("Пароль отклонён") || !running) {
                     running = false
                     closeTun()

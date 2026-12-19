@@ -6,6 +6,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -36,10 +37,6 @@ class SettingsActivity : Activity() {
     private lateinit var store: Store
     private lateinit var rawBox: LinearLayout
     private lateinit var socksBox: LinearLayout
-    private lateinit var updStatus: TextView
-    private lateinit var updDetails: TextView
-    private var checking = false
-    private var releaseUrl = GITHUB + "/releases"
     private val dnsNotes = ArrayList<TextView>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,16 +167,6 @@ class SettingsActivity : Activity() {
         ca.addView(Ui.button(this, "GitHub", 0, 0) { openUrl(GITHUB) }, Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, "Telegram Cairn", 0, 0) { openUrl(TELEGRAM_CAIRN) }, Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, "Telegram DarkBit", 0, 0) { openUrl(TELEGRAM_DARKBIT) }, Ui.lp(this, 0, 6))
-        ca.addView(switchRow(
-            "Проверять обновления",
-            "При запуске сравнить версию с последним релизом на GitHub",
-            store.checkUpdates
-        ) { store.checkUpdates = it }, Ui.lp(this, 12, 0))
-        updStatus = Ui.text(this, "Обновления не проверялись", 14f, Ui.MUTED)
-        ca.addView(updStatus, Ui.lp(this, 10, 0))
-        updDetails = muted("")
-        ca.addView(updDetails, Ui.lp(this, 2, 0))
-        ca.addView(Ui.button(this, "Проверить сейчас", 0, 0) { checkUpdates() }, Ui.lp(this, 8, 0))
         root.addView(ca, Ui.lp(this, 14, 0))
 
         val page = ScrollView(this).apply {
@@ -255,52 +242,6 @@ class SettingsActivity : Activity() {
             val ip = try { ProfileParser.resolve("login.vk.ru") } catch (t: Throwable) { null }
             ui.post {
                 toast(if (ip != null) "DNS отвечает: login.vk.ru → $ip" else "DNS не отвечает")
-            }
-        }.start()
-    }
-
-    // ---------------- updates ----------------
-
-    /** Checks GitHub through the tunnel when it is up, otherwise directly. */
-    private fun checkUpdates() {
-        if (checking) return
-        checking = true
-        updStatus.text = "Проверяем…"
-        updDetails.text = ""
-        Thread {
-            var via = "напрямую"
-            var out: UpdateChecker.Outcome? = null
-            var err: String? = null
-            val port = if (CairnService.running) store.listenPort else 0
-            if (port > 0) {
-                try {
-                    out = UpdateChecker.fetch(MainActivity.APP_VERSION, MainActivity.CORE_VERSION, port)
-                    via = "через туннель"
-                } catch (t: Throwable) {
-                    via = "напрямую (туннель не ответил)"
-                }
-            }
-            if (out == null) {
-                try {
-                    out = UpdateChecker.fetch(MainActivity.APP_VERSION, MainActivity.CORE_VERSION, 0)
-                } catch (t: Throwable) {
-                    err = t.javaClass.simpleName
-                }
-            }
-            val res = out
-            val e = err
-            val how = via
-            ui.post {
-                checking = false
-                if (res != null) {
-                    releaseUrl = res.url
-                    updStatus.text = if (res.available) "Доступно обновление: " + res.tag else "Установлена последняя версия"
-                    updDetails.text = "Последний релиз: " + res.tag + "\nПроверка: " + how +
-                        (if (res.insecure) "\nAndroid 4: проверка без сертификата" else "")
-                } else {
-                    updStatus.text = "Не удалось проверить"
-                    updDetails.text = "Нет связи с GitHub" + (if (e != null) " (" + e + ")" else "")
-                }
             }
         }.start()
     }
