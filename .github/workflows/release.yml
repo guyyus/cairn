@@ -35,13 +35,14 @@ jobs:
           targets: armv7-linux-androideabi
 
       - name: core
-        working-directory: core
         env:
           NDK_OLD: ${{ env.NDK_HOME }}
         run: |
+          cd core
           chmod +x build.sh
           ./build.sh android4
           test -f dist/v4/armeabi-v7a/libcairn.so
+          cd ..
           mkdir -p android/app/src/v4/jniLibs
           cp -r core/dist/v4/* android/app/src/v4/jniLibs/
           test -f android/keystore/release.jks
@@ -90,14 +91,15 @@ jobs:
           targets: armv7-linux-androideabi,aarch64-linux-android
 
       - name: core
-        working-directory: core
         env:
           NDK: ${{ env.NDK_HOME }}
         run: |
+          cd core
           chmod +x build.sh
           ./build.sh android5
           test -f dist/v5/armeabi-v7a/libcairn.so
           test -f dist/v5/arm64-v8a/libcairn.so
+          cd ..
           mkdir -p android/app/src/v5/jniLibs
           cp -r core/dist/v5/* android/app/src/v5/jniLibs/
           test -f android/keystore/release.jks
