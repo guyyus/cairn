@@ -10,7 +10,7 @@
 
 use std::any::Any;
 use std::io;
-use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::os::raw::{c_char, c_int};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -629,7 +629,7 @@ mod jni_front {
     }
 
     #[unsafe(no_mangle)]
-    pub extern "system" fn Java_github_guyyus_cairn_Cairn_frontState(mut env: JNIEnv, _this: JObject) -> jstring {
+    pub extern "system" fn Java_github_guyyus_cairn_Cairn_frontState(env: JNIEnv, _this: JObject) -> jstring {
         match env.new_string(super::state()) {
             Ok(j) => j.into_raw(),
             Err(_) => std::ptr::null_mut(),

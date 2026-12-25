@@ -7,4 +7,7 @@
     <string name="profile_sources_btn">Where to get profiles</string>
     <string name="profile_sources_title">Where to get profiles</string>
     <string name="profile_sources_intro">You can get configs from these bots (tap to open):</string>
+    <string name="unsupported_title">This app is not for your device</string>
+    <string name="unsupported_text">This app is built for Android 4.1+ and Android 5.x. Your device runs Android %1$s, which Cairn does not support.</string>
+    <string name="unsupported_more">More…</string>
 </resources>

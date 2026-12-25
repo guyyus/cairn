@@ -49,8 +49,37 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Android 6.0+ is not supported by this core. Show one dialog that closes the app; nothing else runs. */
+    private fun showUnsupported() {
+        val more = getString(R.string.unsupported_more)
+        val text = getString(R.string.unsupported_text, Build.VERSION.RELEASE) + " " + more
+        val sb = android.text.SpannableStringBuilder(text)
+        val start = text.length - more.length
+        sb.setSpan(object : android.text.style.ClickableSpan() {
+            override fun onClick(w: View) {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/CairnOfficial/86")))
+            }
+        }, start, text.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val tv = TextView(this).apply {
+            setText(sb)
+            textSize = 15f
+            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+            setPadding(48, 24, 48, 8)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.unsupported_title)
+            .setView(tv)
+            .setCancelable(false)
+            .setPositiveButton("OK") { _, _ -> finish() }
+            .show()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 23) {
+            showUnsupported()
+            return
+        }
         CrashLog.install(this)
         store = Store(this)
         mode = store.mode

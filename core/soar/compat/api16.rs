@@ -1,6 +1,6 @@
 // Functions that Android 4.1 (API 16) lacks, implemented on top of what API 16 does have.
 // Only compiled for Android.
-use std::ffi::{c_int, c_ulong, c_void};
+use std::ffi::{c_int, c_ulong};
 
 const EPOLL_CLOEXEC: c_int = 0o2000000;
 
