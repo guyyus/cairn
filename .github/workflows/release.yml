@@ -1,0 +1,121 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
+jobs:
+  build-v4:
+    name: android 4.1
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 20.1.5948944
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: jdk
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: ndk
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: rusting
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi
+
+      - name: core
+        working-directory: core
+        env:
+          NDK_OLD: ${{ env.NDK_HOME }}
+        run: |
+          chmod +x build.sh
+          ./build.sh android4
+          test -f dist/v4/armeabi-v7a/libcairn.so
+          mkdir -p android/app/src/v4/jniLibs
+          cp -r core/dist/v4/* android/app/src/v4/jniLibs/
+          test -f android/keystore/release.jks
+
+      - name: gradling
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: app
+        working-directory: android
+        env:
+          KSP: ${{ secrets.KSP }}
+        run: gradle :app:assembleV4Release --no-daemon
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: cairn-android4-apk
+          path: android/app/build/outputs/apk/v4/release/cairn-0.1.0_4.apk
+          if-no-files-found: error
+
+  build-v5:
+    name: android 5
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: 25.2.9519653
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: jdk
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: ndk
+        run: |
+          yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: rusting
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi,aarch64-linux-android
+
+      - name: core
+        working-directory: core
+        env:
+          NDK: ${{ env.NDK_HOME }}
+        run: |
+          chmod +x build.sh
+          ./build.sh android5
+          test -f dist/v5/armeabi-v7a/libcairn.so
+          test -f dist/v5/arm64-v8a/libcairn.so
+          mkdir -p android/app/src/v5/jniLibs
+          cp -r core/dist/v5/* android/app/src/v5/jniLibs/
+          test -f android/keystore/release.jks
+
+      - name: gradling
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+
+      - name: app
+        working-directory: android
+        env:
+          KSP: ${{ secrets.KSP }}
+        run: gradle :app:assembleV5Release --no-daemon
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: cairn-android5-apk
+          path: android/app/build/outputs/apk/v5/release/cairn-0.1.0_5.apk
+          if-no-files-found: error
