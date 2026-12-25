@@ -1,0 +1,26 @@
+# Build output
+android/build/
+android/app/build/
+android/.gradle/
+.gradle/
+core/target/
+
+# Local machine files
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Packaged artifacts
+*.apk
+*.aab
+
+# some bullshit i dont even use
+.env
+.env.*
+*.pem
+*.key
+
+# ...
+bot/
+tests/

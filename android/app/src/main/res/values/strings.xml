@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cairn</string>
+    <string name="status_unknown_error">Неизвестная ошибка</string>
+    <string name="notify_running">Cairn работает</string>
+    <string name="notify_stop">Остановить</string>
+    <string name="profile_sources_btn">Where to get profiles</string>
+    <string name="profile_sources_title">Where to get profiles</string>
+    <string name="profile_sources_intro">You can get configs from these bots (tap to open):</string>
+</resources>

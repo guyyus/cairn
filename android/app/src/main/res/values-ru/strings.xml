@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_sources_btn">Где взять профили</string>
+    <string name="profile_sources_title">Где взять профили</string>
+    <string name="profile_sources_intro">Получить конфиги можно от этих ботов (кликабельно):</string>
+</resources>
