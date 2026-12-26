@@ -9,7 +9,7 @@ import org.json.JSONObject
 /** One server. mode: "wg" (WireGuard over TUN), "raw" (raw over TUN), "proxy" (SOCKS5, no TUN). */
 data class Profile(val name: String, val target: String, val mode: String = "wg")
 
-fun validMode(m: String): String = if (m == "raw" || m == "proxy" || m == "soar") m else "wg"
+fun validMode(m: String): String = if (m == "raw" || m == "proxy" || m == "soar" || m == "wrtc") m else "wg"
 
 /** Saved servers and settings, in SharedPreferences "cairn". */
 class Store(context: Context) {
@@ -104,16 +104,6 @@ class Store(context: Context) {
     var turnTransport: String
         get() = prefs.getString("turn_transport", "udp") ?: "udp"
         set(v) { prefs.edit().putString("turn_transport", v).apply() }
-
-    /** TURN provider chosen on the main screen: "vk" (VK Teams) or "wrtc" (wRTC room). */
-    var turnProvider: String
-        get() = if ((prefs.getString("turn_provider", "vk") ?: "vk") == "wrtc") "wrtc" else "vk"
-        set(v) { prefs.edit().putString("turn_provider", if (v == "wrtc") "wrtc" else "vk").apply() }
-
-    /** wRTC share link (wrtctun://...). Kept on this device only. */
-    var wrtcLink: String
-        get() = prefs.getString("wrtc_link", "") ?: ""
-        set(v) { prefs.edit().putString("wrtc_link", v.trim()).apply() }
 
     /** Own TURN addresses, comma separated. Saved only. */
     var turnIps: String

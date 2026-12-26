@@ -41,6 +41,10 @@ object ProfileParser {
                 }
                 continue
             }
+            if (token.lowercase().startsWith("wrtctun://")) {
+                out.add(Profile("wRTC", token, "wrtc"))
+                continue
+            }
             val item = try {
                 parseOne(token)
             } catch (e: Exception) {

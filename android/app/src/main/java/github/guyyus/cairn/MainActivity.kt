@@ -27,6 +27,7 @@ class MainActivity : Activity() {
             "raw" -> "Raw TUN"
             "proxy" -> "Proxy"
             "soar" -> "Soar"
+            "wrtc" -> "wRTC"
             else -> "WG TUN"
         }
     }
@@ -154,15 +155,6 @@ class MainActivity : Activity() {
         lastLog = Ui.text(this, "Логов пока нет", 12f, Ui.MUTED)
         root.addView(lastLog, Ui.lp(this, 14, 0))
 
-        // TURN provider at the bottom of the main screen.
-        val c2 = Ui.card(this)
-        c2.addView(Ui.text(this, "TURN-провайдер", 14f, Ui.MUTED), Ui.lp(this, 0, 0))
-        val provSeg = Ui.segment(this, listOf("vk" to "VK", "wrtc" to "wRTC"), store.turnProvider) { key ->
-            store.turnProvider = key
-        }
-        c2.addView(provSeg.view, Ui.lp(this, 10, 0))
-        root.addView(c2, Ui.lp(this, 14, 0))
-
         return ScrollView(this).apply { addView(root) }
     }
 
@@ -190,15 +182,6 @@ class MainActivity : Activity() {
         }
         if (CairnLib.error != null) {
             toast("Ядро не загрузилось: " + CairnLib.error)
-            return
-        }
-        if (store.turnProvider == "wrtc") {
-            val link = store.wrtcLink.trim()
-            if (link.isBlank()) {
-                toast("Добавьте ссылку wRTC в Настройках")
-                return
-            }
-            startWith(Profile("wRTC", link, mode), true)
             return
         }
         val list = store.profiles()
@@ -244,7 +227,7 @@ class MainActivity : Activity() {
         if (tunOn) {
             store.mode = mode
         }
-        val run = Profile(p.name, p.target.trim(), if (tunOn) mode else "proxy")
+        val run = Profile(p.name, p.target.trim(), if (p.mode == "wrtc") "wrtc" else if (tunOn) mode else "proxy")
         if (tunOn) {
             val prep = VpnService.prepare(this)
             if (prep != null) {

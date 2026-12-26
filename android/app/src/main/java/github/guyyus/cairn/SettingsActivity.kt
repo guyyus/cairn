@@ -128,27 +128,6 @@ class SettingsActivity : Activity() {
         cc.addView(muted("Вместо адресов, которые выдаёт VK. Через запятую, порт можно не указывать."), Ui.lp(this, 6, 0))
         root.addView(cc, Ui.lp(this, 14, 0))
 
-        // TURN provider: VK (profiles) or wRTC (share link).
-        val cw = Ui.card(this)
-        cw.addView(heading("TURN-провайдер"), Ui.lp(this, 0, 6))
-        cw.addView(Ui.segment(this, listOf("vk" to "VK", "wrtc" to "wRTC"), store.turnProvider) { key ->
-            store.turnProvider = key
-        }.view, Ui.lp(this))
-        cw.addView(muted("VK — профили, как раньше. wRTC — комната ktalk.ru и ссылка wrtctun://."), Ui.lp(this, 6, 0))
-        cw.addView(muted("Ссылка wRTC"), Ui.lp(this, 10, 4))
-        cw.addView(EditText(this).apply {
-            hint = "wrtctun://…"
-            minLines = 2
-            gravity = Gravity.TOP
-            setTextColor(Ui.TEXT)
-            setHintTextColor(Ui.MUTED)
-            textSize = 15f
-            setText(store.wrtcLink)
-            setPadding(dp(12), dp(10), dp(12), dp(10))
-            setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) store.wrtcLink = text.toString().trim() }
-        }, Ui.lp(this, 4, 0))
-        cw.addView(muted("Ссылка хранится только на этом устройстве."), Ui.lp(this, 6, 0))
-        root.addView(cw, Ui.lp(this, 14, 0))
 
         // Network.
         val cn = Ui.card(this)
