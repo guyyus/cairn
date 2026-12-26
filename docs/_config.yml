@@ -1,0 +1,12 @@
+title: Cairn
+description: Local proxy for old Android phones (Android 4.1 to 5.x).
+lang: en
+markdown: kramdown
+kramdown:
+  input: GFM
+  syntax_highlighter: rouge
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor
+  - README.md

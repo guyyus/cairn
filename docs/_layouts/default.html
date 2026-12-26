@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="{{ site.lang | default: 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page.title | default: site.title }}</title>
+  <meta name="description" content="{{ page.description | default: site.description }}">
+  <link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="{{ '/' | relative_url }}">Cairn</a>
+    <a href="https://github.com/guyyus/cairn">GitHub</a>
+  </header>
+  <main class="content">
+    {{ content }}
+  </main>
+  <footer class="foot">
+    <a href="https://t.me/CairnOfficial">Telegram channel</a> · <a href="https://github.com/guyyus/cairn">Source</a>
+  </footer>
+</body>
+</html>

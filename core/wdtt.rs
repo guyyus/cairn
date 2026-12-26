@@ -2014,7 +2014,7 @@ fn probe_rtt(addr: SocketAddr) -> Option<Duration> {
     }
 }
 
-fn pick_fastest_turn(addrs: &[String]) -> Option<(SocketAddr, Duration)> {
+pub(crate) fn pick_fastest_turn(addrs: &[String]) -> Option<(SocketAddr, Duration)> {
     let parsed: Vec<SocketAddr> = addrs.iter().filter_map(|a| a.parse().ok()).collect();
     if parsed.len() <= 1 {
         return parsed.first().map(|a| (*a, Duration::from_secs(3600)));
@@ -2266,8 +2266,8 @@ fn bridge_wg(mut link: ObfsLink, device_id: &str, password: &str) -> Result<(), 
     }
 }
 
-pub fn run_tun_bridge(
-    links: Vec<ObfsLink>,
+pub fn run_tun_bridge<C: Carrier>(
+    links: Vec<C>,
     tunnel_ip: Ipv4Addr,
     mtu: usize,
     _dns_ip: Ipv4Addr,
@@ -2863,6 +2863,125 @@ fn is_urgent(pkt: &[u8]) -> bool {
 
 const SPILL_AT: usize = 32;
 
+pub trait Carrier: Send + 'static {
+    fn send_pkt(&mut self, pkt: &[u8]) -> Result<(), String>;
+    fn try_recv_pkt(&mut self) -> Option<Vec<u8>>;
+    fn turn(&mut self) -> &mut TurnClient;
+    fn peer(&self) -> SocketAddr;
+    fn rtt(&self) -> Duration;
+    fn keepalive(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    fn rebuild(&mut self, idx: usize, why: &str) -> bool;
+}
+
+impl Carrier for ObfsLink {
+    fn send_pkt(&mut self, pkt: &[u8]) -> Result<(), String> {
+        self.send(pkt)
+    }
+    fn try_recv_pkt(&mut self) -> Option<Vec<u8>> {
+        self.try_recv()
+    }
+    fn turn(&mut self) -> &mut TurnClient {
+        &mut self.turn
+    }
+    fn peer(&self) -> SocketAddr {
+        self.peer
+    }
+    fn rtt(&self) -> Duration {
+        self.rtt
+    }
+    fn rebuild(&mut self, idx: usize, why: &str) -> bool {
+        rebuild_link(idx, self, why)
+    }
+}
+
+/// Parameters needed to build (or rebuild) a wRTC link.
+#[derive(Clone)]
+pub struct WrtcParams {
+    pub turns: Vec<crate::wrtc_proto::TurnSpec>,
+    pub password: String,
+    pub server: String,
+    pub client_id: String,
+}
+
+/// One wRTC link over a room TURN relay, shaped like ObfsLink for the tunnel pool.
+pub struct WrtcCarrier {
+    link: crate::wrtc_proto::Link,
+    pending: VecDeque<Vec<u8>>,
+    rtt: Duration,
+    params: WrtcParams,
+    last_ka: std::time::Instant,
+}
+
+impl WrtcCarrier {
+    pub fn connect(params: WrtcParams) -> Result<Self, String> {
+        let link = crate::wrtc_proto::connect_with(&params.turns, &params.password, &params.server, &params.client_id)?;
+        Ok(Self {
+            link,
+            pending: VecDeque::new(),
+            rtt: Duration::from_millis(50),
+            params,
+            last_ka: std::time::Instant::now(),
+        })
+    }
+
+    pub fn tun_ip(&self) -> String {
+        self.link.tun_ip.clone()
+    }
+
+    pub fn mtu(&self) -> u16 {
+        self.link.mtu
+    }
+}
+
+impl Carrier for WrtcCarrier {
+    fn send_pkt(&mut self, pkt: &[u8]) -> Result<(), String> {
+        self.link.send(&[pkt.to_vec()])
+    }
+    fn try_recv_pkt(&mut self) -> Option<Vec<u8>> {
+        if let Some(p) = self.pending.pop_front() {
+            return Some(p);
+        }
+        if let Some(batch) = self.link.poll() {
+            self.pending.extend(batch);
+        }
+        self.pending.pop_front()
+    }
+    fn turn(&mut self) -> &mut TurnClient {
+        self.link.turn_mut()
+    }
+    fn peer(&self) -> SocketAddr {
+        self.link.peer()
+    }
+    fn rtt(&self) -> Duration {
+        self.rtt
+    }
+    fn keepalive(&mut self) -> Result<(), String> {
+        if self.last_ka.elapsed() < Duration::from_secs(5) {
+            return Ok(());
+        }
+        self.last_ka = std::time::Instant::now();
+        self.link.keepalive()
+    }
+    fn rebuild(&mut self, idx: usize, why: &str) -> bool {
+        match WrtcCarrier::connect(self.params.clone()) {
+            Ok(fresh) => {
+                self.link = fresh.link;
+                self.pending.clear();
+                self.last_ka = std::time::Instant::now();
+                REBUILDS.fetch_add(1, Ordering::Relaxed);
+                log_warn(format!("Канал {} пересоздан: {why}", idx + 1));
+                true
+            }
+            Err(e) => {
+                log_warn(format!("Канал {}: пересоздание не удалось, пробую снова: {e}", idx + 1));
+                false
+            }
+        }
+    }
+}
+
 pub struct LinkPool {
     outs: Vec<mpsc::Sender<Vec<u8>>>,
     loads: Vec<std::sync::Arc<std::sync::atomic::AtomicUsize>>,
@@ -2872,11 +2991,11 @@ pub struct LinkPool {
 }
 
 impl LinkPool {
-    pub fn start(links: Vec<ObfsLink>) -> Result<Self, String> {
+    pub fn start<C: Carrier>(links: Vec<C>) -> Result<Self, String> {
         if links.is_empty() {
             return Err("ни один канал не поднят".into());
         }
-        let rtts: Vec<Duration> = links.iter().map(|l| l.rtt).collect();
+        let rtts: Vec<Duration> = links.iter().map(|l| l.rtt()).collect();
         let mut order: Vec<usize> = (0..links.len()).collect();
         order.sort_by_key(|&i| rtts[i]);
         let (in_tx, in_rx) = mpsc::channel::<Vec<u8>>();
@@ -2970,39 +3089,50 @@ fn is_dead_allocation(e: &str) -> bool {
     e.contains("(437)") || e.contains("TURN error 400") || e.contains("(403)")
 }
 
-fn link_worker(
+/// Sends the link's keepalive. Returns true if it failed, which marks the link broken.
+fn last_ka_check<C: Carrier>(link: &mut C, idx: usize, broken: &mut bool) -> bool {
+    if let Err(e) = link.keepalive() {
+        log_warn(format!("Канал {}: keepalive: {e}", idx + 1));
+        *broken = true;
+        return true;
+    }
+    false
+}
+
+fn link_worker<C: Carrier>(
     idx: usize,
-    mut link: ObfsLink,
+    mut link: C,
     out_rx: mpsc::Receiver<Vec<u8>>,
     in_tx: mpsc::Sender<Vec<u8>>,
     err_tx: mpsc::Sender<String>,
     load: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 ) {
-    let _ = link.turn.set_read_timeout(Some(Duration::from_millis(1)));
+    let _ = link.turn().set_read_timeout(Some(Duration::from_millis(1)));
     let mut last_maint = std::time::Instant::now();
     let mut broken = false;
     let mut retry_rebuild = false;
     let mut retry_at = std::time::Instant::now();
     loop {
         if stop_requested() {
-            let _ = link.turn.refresh(0);
+            let _ = link.turn().refresh(0);
             return;
         }
         if retry_rebuild && retry_at.elapsed() >= Duration::from_secs(1) {
             retry_at = std::time::Instant::now();
-            if rebuild_link(idx, &mut link, "повторная попытка") {
+            if link.rebuild(idx, "повторная попытка") {
                 retry_rebuild = false;
             }
         }
         while let Ok(pkt) = out_rx.try_recv() {
-            let result = link.send(&pkt);
+            let result = link.send_pkt(&pkt);
             load.fetch_sub(1, Ordering::Relaxed);
             if let Err(e) = result {
                 let _ = err_tx.send(format!("Канал {}: ошибка отправки: {e}", idx + 1));
                 broken = true;
             }
         }
-        while let Some(pkt) = link.try_recv() {
+        let _ = last_ka_check(&mut link, idx, &mut broken);
+        while let Some(pkt) = link.try_recv_pkt() {
             if in_tx.send(pkt).is_err() {
                 return;
             }
@@ -3011,10 +3141,10 @@ fn link_worker(
             last_maint = std::time::Instant::now();
             let forced = broken;
             broken = false;
-            let peer = link.peer;
-            let _ = link.turn.set_read_timeout(Some(Duration::from_millis(1000)));
+            let peer = link.peer();
+            let _ = link.turn().set_read_timeout(Some(Duration::from_millis(1000)));
             let mut dead = forced;
-            match link.turn.create_permission(peer) {
+            match link.turn().create_permission(peer) {
                 Ok(()) => dlog!("turn", "канал {} разрешение продлено", idx + 1),
                 Err(e) if e.contains("os error 11") || e.contains("os error 4") => dlog!("turn", "канал {} продление разрешения: таймаут: {e}", idx + 1),
                 Err(e) => {
@@ -3022,7 +3152,7 @@ fn link_worker(
                     log_warn(format!("Канал {}: продление разрешения не удалось: {e}", idx + 1));
                 }
             }
-            match link.turn.refresh(600) {
+            match link.turn().refresh(600) {
                 Ok(()) => dlog!("turn", "канал {} выделение обновлено", idx + 1),
                 Err(e) if e.contains("os error 11") || e.contains("os error 4") => dlog!("turn", "канал {} обновление выделения: таймаут: {e}", idx + 1),
                 Err(e) => {
@@ -3030,9 +3160,9 @@ fn link_worker(
                     log_warn(format!("Канал {}: обновление выделения не удалось: {e}", idx + 1));
                 }
             }
-            let _ = link.turn.set_read_timeout(Some(Duration::from_millis(1)));
+            let _ = link.turn().set_read_timeout(Some(Duration::from_millis(1)));
             let why = if forced { "ошибка отправки" } else { "сервер сбросил выделение" };
-            if dead && !rebuild_link(idx, &mut link, why) {
+            if dead && !link.rebuild(idx, why) {
                 retry_rebuild = true;
                 retry_at = std::time::Instant::now();
             }
@@ -3040,8 +3170,8 @@ fn link_worker(
     }
 }
 
-pub fn run_tunnel(
-    links: Vec<ObfsLink>,
+pub fn run_tunnel<C: Carrier>(
+    links: Vec<C>,
     tunnel_ip: Ipv4Addr,
     mtu: usize,
     dns_ip: Ipv4Addr,
@@ -3394,6 +3524,9 @@ pub fn run_tunnel(
 // ===================== library: ffi =====================
 pub mod soar;
 mod front;
+mod room_turn;
+mod wrtc_link;
+mod wrtc_proto;
 #[cfg(target_os = "android")]
 #[path = "soar/compat/api16.rs"]
 mod api16;
@@ -3788,7 +3921,59 @@ pub fn connect_links(
     Ok((links, conf))
 }
 
+/// wRTC session: room TURN (ktalk) + WDTT-style relay + wRTC framing, then the same tunnel.
+fn run_wrtc_session(link_str: &str, listen: &str, device_id: &str) -> Result<(), String> {
+    let cfg = crate::wrtc_link::parse(link_str).ok_or("неверная ссылка wRTC")?;
+    core::log_info(format!("wRTC: комната {}", cfg.room));
+    let room = crate::room_turn::fetch_ktalk(&cfg.room, 20)?;
+    let turns: Vec<crate::wrtc_proto::TurnSpec> = room
+        .udp
+        .iter()
+        .map(|s| crate::wrtc_proto::TurnSpec {
+            addr: format!("{}:{}", s.host, s.port),
+            user: s.username.clone(),
+            pass: s.password.clone(),
+        })
+        .collect();
+    if turns.is_empty() {
+        return Err("в комнате нет UDP TURN".into());
+    }
+    let params = core::WrtcParams {
+        turns,
+        password: cfg.pass.clone(),
+        server: cfg.server.clone(),
+        client_id: device_id.to_string(),
+    };
+    let carrier = core::WrtcCarrier::connect(params)?;
+    let ip: Ipv4Addr = carrier
+        .tun_ip()
+        .parse()
+        .map_err(|_| "сервер не выдал адрес туннеля".to_string())?;
+    let mtu = carrier.mtu() as usize;
+    let dns_ip = Ipv4Addr::new(77, 88, 8, 8);
+
+    let listener = TcpListener::bind(listen).map_err(|e| format!("не удалось занять {listen}: {e}"))?;
+    core::log_info(format!("{listen} | SOCKS5,4+A, HTTP"));
+    core::set_info("socks", listen.to_string());
+    let (tx, rx) = std::sync::mpsc::channel::<core::Job>();
+    thread::spawn(move || {
+        if let Err(e) = core::serve_tunnel(listener, tx) {
+            core::log_err(format!("SOCKS-слушатель остановлен: {e}"));
+        }
+    });
+    core::spinner_stop();
+    core::log_info("Готово, подключайтесь");
+
+    if core::tun_mode() && core::tun_fd() >= 0 {
+        return core::run_tun_bridge(vec![carrier], ip, mtu, dns_ip, core::tun_fd());
+    }
+    core::run_tunnel(vec![carrier], ip, mtu, dns_ip, rx)
+}
+
 pub fn run_session(target: &str, default_port: u16, listen: &str, device_id: &str) -> Result<(), String> {
+    if target.trim().starts_with("wrtctun://") {
+        return run_wrtc_session(target.trim(), listen, device_id);
+    }
     let spec = if target.contains("://") {
         crate::tester::parse_line(target)
             .ok_or("неподдерживаемая ссылка: используйте wdtt://, qwdtt:// или пароль@ip")?

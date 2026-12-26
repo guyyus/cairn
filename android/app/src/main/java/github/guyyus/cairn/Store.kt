@@ -105,6 +105,16 @@ class Store(context: Context) {
         get() = prefs.getString("turn_transport", "udp") ?: "udp"
         set(v) { prefs.edit().putString("turn_transport", v).apply() }
 
+    /** TURN provider chosen on the main screen: "vk" (VK Teams) or "wrtc" (wRTC room). */
+    var turnProvider: String
+        get() = if ((prefs.getString("turn_provider", "vk") ?: "vk") == "wrtc") "wrtc" else "vk"
+        set(v) { prefs.edit().putString("turn_provider", if (v == "wrtc") "wrtc" else "vk").apply() }
+
+    /** wRTC share link (wrtctun://...). Kept on this device only. */
+    var wrtcLink: String
+        get() = prefs.getString("wrtc_link", "") ?: ""
+        set(v) { prefs.edit().putString("wrtc_link", v.trim()).apply() }
+
     /** Own TURN addresses, comma separated. Saved only. */
     var turnIps: String
         get() = prefs.getString("turn_ips", "") ?: ""
