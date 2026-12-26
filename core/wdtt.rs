@@ -3962,6 +3962,7 @@ fn run_wrtc_session(link_str: &str, listen: &str, device_id: &str) -> Result<(),
         }
     });
     core::spinner_stop();
+    core::set_info("state", "connected");
     core::log_info("Готово, подключайтесь");
 
     if core::tun_mode() && core::tun_fd() >= 0 {

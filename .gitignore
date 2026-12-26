@@ -14,13 +14,10 @@ local.properties
 # Packaged artifacts
 *.apk
 *.aab
+apks/
 
 # some bullshit i dont even use
 .env
 .env.*
 *.pem
 *.key
-
-# ...
-bot/
-tests/
