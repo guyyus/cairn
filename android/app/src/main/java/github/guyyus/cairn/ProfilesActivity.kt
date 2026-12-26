@@ -16,6 +16,10 @@ import android.widget.Toast
 
 /** Import on top, saved servers below. Each server is named by its domain or IP. */
 class ProfilesActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(Locales.wrap(base))
+    }
+
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var store: Store
     private lateinit var listBox: LinearLayout

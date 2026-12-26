@@ -18,10 +18,14 @@ import android.widget.Toast
 
 /** Main screen: Settings, mode, Profiles and Start, then address, masking, and the log buttons. */
 class MainActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(Locales.wrap(base))
+    }
+
     companion object {
         private const val REQ_VPN = 1001
-        const val APP_VERSION = "0.1.0"
-        const val CORE_VERSION = "0.3.0"
+        const val APP_VERSION = "0.2.0"
+        const val CORE_VERSION = "0.4.0"
 
         fun modeName(mode: String): String = when (mode) {
             "raw" -> "Raw TUN"
@@ -155,6 +159,13 @@ class MainActivity : Activity() {
         lastLog = Ui.text(this, "Логов пока нет", 12f, Ui.MUTED)
         root.addView(lastLog, Ui.lp(this, 14, 0))
 
+        val tp = Ui.card(this)
+        tp.addView(Ui.text(this, "TURN Provider", 14f, Ui.MUTED), Ui.lp(this, 0, 0))
+        tp.addView(Ui.segment(this, listOf("vk" to "VK", "wrtc" to "wRTC"), store.turnProvider) { key ->
+            store.turnProvider = key
+        }.view, Ui.lp(this, 10, 0))
+        root.addView(tp, Ui.lp(this, 14, 0))
+
         return ScrollView(this).apply { addView(root) }
     }
 
@@ -184,9 +195,9 @@ class MainActivity : Activity() {
             toast("Ядро не загрузилось: " + CairnLib.error)
             return
         }
-        val list = store.profiles()
+        val list = store.profiles().filter { providerOf(it) == store.turnProvider }
         if (list.isEmpty()) {
-            toast("Добавьте сервер в Профилях")
+            toast(if (store.turnProvider == "wrtc") "Добавьте ссылку wRTC в Профилях" else "Добавьте сервер в Профилях")
             return
         }
         val names = list.map { it.name + "  ·  " + modeName(it.mode) }
@@ -286,9 +297,9 @@ class MainActivity : Activity() {
             connected -> {
                 val since = if (CairnService.connectedAt == 0L) 0L
                     else android.os.SystemClock.elapsedRealtime() - CairnService.connectedAt
-                "Подключено · " + modeName(mode) + " · " + CairnService.fmtElapsed(since) +
-                    "\n↑ " + CairnService.fmtBytes(st?.optLong("bytes_up", 0L) ?: 0L) +
-                    "   ↓ " + CairnService.fmtBytes(st?.optLong("bytes_down", 0L) ?: 0L)
+                "Подключено " + CairnService.fmtElapsed(since) +
+                    " • ↑ " + CairnService.fmtBytes(st?.optLong("bytes_up", 0L) ?: 0L) +
+                    " ↓ " + CairnService.fmtBytes(st?.optLong("bytes_down", 0L) ?: 0L)
             }
             running -> "Подключение… · " + modeName(mode)
             err.isNotEmpty() -> err

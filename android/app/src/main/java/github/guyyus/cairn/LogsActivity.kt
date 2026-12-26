@@ -23,6 +23,10 @@ import org.json.JSONArray
 
 /** Full-screen log view. "Logs" hides debug lines; "Debug logs" shows everything. The only coloured text in the app. */
 class LogsActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(Locales.wrap(base))
+    }
+
     companion object {
         const val EXTRA_DEBUG = "debug"
         private const val MENU_COPY = 1

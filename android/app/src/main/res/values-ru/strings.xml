@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="profile_sources_btn">Где взять профили</string>
-    <string name="profile_sources_title">Где взять профили</string>
-    <string name="profile_sources_intro">Получить конфиги можно от этих ботов (кликабельно):</string>
     <string name="unsupported_title">Это приложение не для вашего устройства</string>
     <string name="unsupported_text">Это приложение разработано для версий Android 4.1+, а также Android 5.*. Ваше устройство имеет версию Android %1$s, что несовместимо с Cairn.</string>
     <string name="unsupported_more">Подробнее...</string>

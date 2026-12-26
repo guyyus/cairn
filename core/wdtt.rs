@@ -3961,6 +3961,9 @@ fn run_wrtc_session(link_str: &str, listen: &str, device_id: &str) -> Result<(),
             core::log_err(format!("SOCKS-слушатель остановлен: {e}"));
         }
     });
+    core::set_info("links", "1/1");
+    core::set_links_result(1);
+    core::set_ready(true);
     core::spinner_stop();
     core::set_info("state", "connected");
     core::log_info("Готово, подключайтесь");
@@ -4499,7 +4502,7 @@ use std::time::Duration;
 use session::{DEFAULT_DEVICE_ID, DEFAULT_LISTEN, DEFAULT_SERVER_PORT};
 
 const VERSION: &str = "0.1.0";
-const CORE_VERSION: &str = "0.3.0";
+const CORE_VERSION: &str = "0.4.0";
 
 fn usage() {
     eprintln!(

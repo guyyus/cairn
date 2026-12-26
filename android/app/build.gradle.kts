@@ -12,7 +12,7 @@ android {
         minSdk = 16
         targetSdk = 32
         versionCode = 12
-        versionName = "0.1.0"
+        versionName = "0.2.0"
     }
 
     // Two APKs from one source tree:

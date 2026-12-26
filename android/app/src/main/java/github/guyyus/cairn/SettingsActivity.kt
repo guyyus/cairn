@@ -26,6 +26,10 @@ import android.widget.Toast
 
 /** Settings in the qWDTT layout (Android 4.4 switches), plus the server list. */
 class SettingsActivity : Activity() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(Locales.wrap(base))
+    }
+
     companion object {
         private const val TELEGRAM_CAIRN = "https://t.me/CairnOfficial"
         private const val TELEGRAM_DARKBIT = "https://t.me/darkbit_chat"
@@ -182,10 +186,24 @@ class SettingsActivity : Activity() {
         }, Ui.lp(this, 4, 0))
         cr.addView(muted("Рекомендуем 18–36. Применяется при следующем подключении."), Ui.lp(this, 4, 0))
 
-        val testOut = muted("")
-        cr.addView(Ui.button(this, "Проверить соединение", 0, 0) { runConnectionTest(testOut) }, Ui.lp(this, 14, 0))
-        cr.addView(testOut, Ui.lp(this, 8, 0))
         root.addView(cr, Ui.lp(this, 14, 0))
+
+        val ct = Ui.card(this)
+        ct.addView(heading("TURN Provider"), Ui.lp(this, 0, 6))
+        ct.addView(Ui.segment(this, listOf("vk" to "VK", "wrtc" to "wRTC"), store.turnProvider) { key ->
+            store.turnProvider = key
+        }.view, Ui.lp(this))
+        root.addView(ct, Ui.lp(this, 14, 0))
+
+        val cl = Ui.card(this)
+        cl.addView(heading("Язык / Language"), Ui.lp(this, 0, 6))
+        cl.addView(Ui.segment(this, listOf("auto" to "Авто", "ru" to "Русский", "en" to "English"), store.lang) { key ->
+            if (key != store.lang) {
+                store.lang = key
+                recreate()
+            }
+        }.view, Ui.lp(this))
+        root.addView(cl, Ui.lp(this, 14, 0))
 
         // About.
         val ca = Ui.card(this)
@@ -276,34 +294,6 @@ class SettingsActivity : Activity() {
     }
 
     /** Sends two plain HTTP requests through the running tunnel's local SOCKS proxy and reports what answered. */
-    private fun runConnectionTest(out: TextView) {
-        if (!CairnService.running) {
-            out.text = "Сначала запустите туннель: проверка идёт через него"
-            return
-        }
-        out.text = "Проверяем через туннель…"
-        Thread {
-            val msg = try {
-                val parts = store.listenAddr.split(":")
-                val proxy = java.net.Proxy(
-                    java.net.Proxy.Type.SOCKS,
-                    java.net.InetSocketAddress(parts[0], parts[1].toInt())
-                )
-                val internet = probe(proxy, "http://connectivitycheck.gstatic.com/generate_204")
-                val vk = probe(proxy, "http://login.vk.ru/")
-                val internetOk = internet == 204 || internet == 200
-                when {
-                    internetOk && vk > 0 -> "Туннель работает: интернет HTTP " + internet + ", login.vk.ru HTTP " + vk
-                    internetOk -> "Интернет через туннель есть, login.vk.ru не отвечает"
-                    else -> "Через туннель нет интернета (HTTP " + internet + ")"
-                }
-            } catch (t: Throwable) {
-                "Через туннель не открывается: " + t.javaClass.simpleName
-            }
-            ui.post { out.text = msg }
-        }.start()
-    }
-
     /** Returns the HTTP status code, or -1 if the request fails. */
     private fun probe(proxy: java.net.Proxy, url: String): Int {
         val conn = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection

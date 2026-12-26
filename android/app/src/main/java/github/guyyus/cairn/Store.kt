@@ -9,6 +9,9 @@ import org.json.JSONObject
 /** One server. mode: "wg" (WireGuard over TUN), "raw" (raw over TUN), "proxy" (SOCKS5, no TUN). */
 data class Profile(val name: String, val target: String, val mode: String = "wg")
 
+/** TURN provider of a profile: wRTC profiles are "wrtc", everything else is "vk". */
+fun providerOf(p: Profile): String = if (p.mode == "wrtc") "wrtc" else "vk"
+
 fun validMode(m: String): String = if (m == "raw" || m == "proxy" || m == "soar" || m == "wrtc") m else "wg"
 
 /** Saved servers and settings, in SharedPreferences "cairn". */
@@ -104,6 +107,16 @@ class Store(context: Context) {
     var turnTransport: String
         get() = prefs.getString("turn_transport", "udp") ?: "udp"
         set(v) { prefs.edit().putString("turn_transport", v).apply() }
+
+    /** TURN provider Start uses: "vk" or "wrtc". Filters the profile list. */
+    var turnProvider: String
+        get() = if ((prefs.getString("turn_provider", "vk") ?: "vk") == "wrtc") "wrtc" else "vk"
+        set(v) { prefs.edit().putString("turn_provider", if (v == "wrtc") "wrtc" else "vk").apply() }
+
+    /** Interface language: "auto", "ru" or "en". */
+    var lang: String
+        get() = prefs.getString("lang", "auto") ?: "auto"
+        set(v) { prefs.edit().putString("lang", v).apply() }
 
     /** Own TURN addresses, comma separated. Saved only. */
     var turnIps: String
