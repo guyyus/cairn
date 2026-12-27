@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Настройки</string>
+    <string name="lang_title">Язык</string>
+    <string name="about_title">О приложении</string>
+    <string name="classic_ui">Классический экран</string>
+    <string name="btn_ok">ОК</string>
+    <string name="connecting_fallback">Подключение…</string>
+</resources>

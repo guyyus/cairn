@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="lang_title">Language</string>
+    <string name="about_title">About</string>
+    <string name="classic_ui">Classic screen</string>
+    <string name="btn_ok">OK</string>
+    <string name="connecting_fallback">Connecting…</string>
+</resources>
