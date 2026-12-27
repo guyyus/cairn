@@ -19,7 +19,7 @@ class ConnectActivity : Activity() {
             val store = Store(this)
             if (store.target.isNotBlank()) {
                 CairnService.lastError = ""
-                startService(Launch.startIntent(this, store, Profile("Ярлык", store.target.trim(), store.mode)))
+                startService(Launch.startIntent(this, store, Profile(getString(R.string.shortcut_name), store.target.trim(), store.mode)))
             }
         }
         finish()

@@ -461,7 +461,7 @@ fn run_session(url: &str, domain: &str, cookies: &str, conf: &str, budget: Durat
 
 /// One HTTPS/1.1 request over the port-hop dialer, with the browser headers and the cookie jar.
 /// Connection: close, so the body runs to EOF. Non-2xx status is an error.
-fn https_request(jar: &Jar, method: &str, host: &str, path: &str, extra: &[(&str, String)], body: Option<&str>) -> Result<String, String> {
+fn https_request(jar: &Jar, method: &str, host: &str, path: &str, extra: &[(&str, String)], ctype: &str, body: Option<&str>) -> Result<String, String> {
     use std::io::{Read, Write};
     use std::sync::Arc;
 
@@ -492,7 +492,7 @@ fn https_request(jar: &Jar, method: &str, host: &str, path: &str, extra: &[(&str
         req.push_str(&format!("{k}: {v}\r\n"));
     }
     if let Some(b) = body {
-        req.push_str("Content-Type: application/json\r\n");
+        req.push_str(&format!("Content-Type: {ctype}\r\n"));
         req.push_str(&format!("Content-Length: {}\r\n", b.len()));
     }
     req.push_str("Connection: close\r\n\r\n");
@@ -566,11 +566,11 @@ fn api_get(jar: &Jar, host: &str, path: &str, bearer: Option<&str>) -> Result<St
     if let Some(b) = bearer {
         extra.push(("Authorization", b.to_string()));
     }
-    https_request(jar, "GET", host, path, &extra, None)
+    https_request(jar, "GET", host, path, &extra, "", None)
 }
 
 fn api_post(jar: &Jar, host: &str, path: &str, body: &str) -> Result<String, String> {
-    https_request(jar, "POST", host, path, &[], Some(body))
+    https_request(jar, "POST", host, path, &[], "application/json", Some(body))
 }
 
 /// Fetches the TURN servers of a KonturTalk room. `room` is `wrtc://domain/room`.
@@ -626,6 +626,142 @@ pub fn fetch_ktalk(room: &str, budget_secs: u64) -> Result<RoomTurn, String> {
         }
     }
     Err(last_err)
+}
+
+/// Reads the value of `key` from a Jitsi config.js, as the first match of `key\s*:\s*['"]value['"]`.
+fn config_value(js: &str, key: &str) -> Option<String> {
+    let mut from = 0;
+    while let Some(pos) = js[from..].find(key) {
+        let start = from + pos + key.len();
+        let rest = js[start..].trim_start();
+        if let Some(after) = rest.strip_prefix(':') {
+            let after = after.trim_start();
+            if let Some(q) = after.chars().next().filter(|c| *c == '\'' || *c == '"') {
+                let body = &after[1..];
+                if let Some(end) = body.find(q) {
+                    if end > 0 {
+                        return Some(body[..end].to_string());
+                    }
+                }
+            }
+        }
+        from = start;
+    }
+    None
+}
+
+/// Attribute value from a BOSH/XMPP reply, either quote style.
+fn xml_attr(text: &str, name: &str) -> Option<String> {
+    for q in ['\'', '"'] {
+        let key = format!("{name}={q}");
+        if let Some(p) = text.find(&key) {
+            let rest = &text[p + key.len()..];
+            if let Some(end) = rest.find(q) {
+                return Some(rest[..end].to_string());
+            }
+        }
+    }
+    None
+}
+
+/// TURN servers from a Jitsi BOSH endpoint (postgrespro.ru rooms), as providers/bosh_turn.go.
+pub fn fetch_bosh(domain: &str, room: &str, jar: &Jar) -> Result<Vec<IceServer>, String> {
+    let config = https_request(jar, "GET", domain, "/config.js", &[], "", None).unwrap_or_default();
+    let main_dom = config_value(&config, "domain").unwrap_or_else(|| domain.to_string());
+    let anon_dom = config_value(&config, "anonymousdomain").unwrap_or_else(|| format!("guest.{domain}"));
+    let mut bosh = config_value(&config, "bosh").unwrap_or_else(|| "/http-bind".to_string());
+    if bosh.starts_with("//") {
+        bosh = format!("https:{bosh}");
+    }
+    let bosh_url = if bosh.starts_with("http") {
+        bosh
+    } else {
+        format!("https://{domain}{}", if bosh.starts_with('/') { bosh } else { format!("/{bosh}") })
+    };
+    let mut url = url::Url::parse(&bosh_url).map_err(|e| format!("bosh url: {e}"))?;
+    let host = url.host_str().ok_or("bosh url: нет хоста")?.to_string();
+    url.query_pairs_mut().append_pair("room", room);
+    let path = match url.query() {
+        Some(q) => format!("{}?{q}", url.path()),
+        None => url.path().to_string(),
+    };
+
+    let mut rid: u64 = 1_000_000_000 + (OsRng.next_u64() % 900_000_000);
+    let post = |xml: &str| https_request(jar, "POST", &host, &path, &[], "text/xml; charset=utf-8", Some(xml));
+
+    let init = format!(
+        "<body content='text/xml; charset=utf-8' hold='1' rid='{rid}' to='{anon_dom}' ver='1.6' wait='15' ack='1' xml:lang='en' xmlns='http://jabber.org/protocol/httpbind' xmlns:xmpp='urn:xmpp:xbosh' xmpp:version='1.0'/>"
+    );
+    let raw1 = post(&init).map_err(|e| format!("bosh init: {e}"))?;
+    let sid = xml_attr(&raw1, "sid").filter(|s| !s.is_empty()).ok_or("bosh init: нет sid")?;
+
+    rid += 1;
+    let auth = format!(
+        "<body rid='{rid}' sid='{sid}' xmlns='http://jabber.org/protocol/httpbind'><auth xmlns='urn:ietf:params:xml:ns:xmpp-sasl' mechanism='ANONYMOUS'/></body>"
+    );
+    let raw2 = post(&auth).map_err(|e| format!("bosh sasl: {e}"))?;
+    if !raw2.contains("<success") {
+        return Err("bosh sasl: отказ сервера".into());
+    }
+
+    rid += 1;
+    let restart = format!(
+        "<body rid='{rid}' sid='{sid}' to='{anon_dom}' xml:lang='en' xmpp:restart='true' xmlns='http://jabber.org/protocol/httpbind' xmlns:xmpp='urn:xmpp:xbosh'/>"
+    );
+    post(&restart).map_err(|e| format!("bosh restart: {e}"))?;
+
+    rid += 1;
+    let bind = format!(
+        "<body rid='{rid}' sid='{sid}' xmlns='http://jabber.org/protocol/httpbind'><iq id='_bind_auth_2' type='set' xmlns='jabber:client'><bind xmlns='urn:ietf:params:xml:ns:xmpp-bind'/></iq></body>"
+    );
+    let raw4 = post(&bind).map_err(|e| format!("bosh bind: {e}"))?;
+    if !raw4.contains("<jid") {
+        return Err("bosh bind: нет jid".into());
+    }
+
+    rid += 1;
+    let disco = format!(
+        "<body rid='{rid}' sid='{sid}' xmlns='http://jabber.org/protocol/httpbind'><iq type='get' to='{main_dom}' id='e1' xmlns='jabber:client'><services xmlns='urn:xmpp:extdisco:2'/></iq></body>"
+    );
+    let raw5 = post(&disco).map_err(|e| format!("bosh extdisco: {e}"))?;
+    let mut services = Vec::new();
+    parse_services(&raw5, &mut services);
+
+    let out: Vec<IceServer> = services
+        .into_iter()
+        .filter(|s| !s.host.is_empty() && !s.username.is_empty())
+        .map(|mut s| {
+            if s.port == 0 {
+                s.port = if s.typ == "turns" { 5349 } else { 3478 };
+            }
+            s
+        })
+        .collect();
+    if out.is_empty() {
+        return Err(format!("bosh extdisco: нет TURN-серверов в {main_dom}"));
+    }
+    Ok(out)
+}
+
+/// Fetches TURN servers for any supported room: postgrespro.ru uses BOSH, ktalk.ru uses the ktalk bootstrap.
+pub fn fetch_room(room: &str, budget_secs: u64) -> Result<RoomTurn, String> {
+    let (domain, short) = parse_room(room)?;
+    if domain.contains("postgrespro.ru") {
+        let jar = Jar::default();
+        let list = fetch_bosh(&domain, &short, &jar)?;
+        let udp: Vec<IceServer> = list
+            .iter()
+            .filter(|s| s.typ == "turn" && (s.transport == "udp" || s.transport.is_empty()))
+            .cloned()
+            .collect();
+        let tcp: Vec<IceServer> = list
+            .iter()
+            .filter(|s| s.typ == "turns" || (s.typ == "turn" && s.transport == "tcp"))
+            .cloned()
+            .collect();
+        return Ok(RoomTurn { domain, udp, tcp });
+    }
+    fetch_ktalk(room, budget_secs)
 }
 
 #[cfg(test)]

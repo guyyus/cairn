@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         CrashLog.pending(this)?.let { text ->
             CrashLog.clear(this)
             AlertDialog.Builder(this)
-                .setTitle("Прошлый сбой")
+                .setTitle(getString(R.string.last_crash))
                 .setMessage(text)
                 .setPositiveButton("OK", null)
                 .show()
@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         if (resultCode == RESULT_OK && p != null) {
             launch(p)
         } else {
-            CairnService.lastError = "Нет разрешения на VPN"
+            CairnService.lastError = getString(R.string.no_vpn_permission)
         }
     }
 
@@ -131,7 +131,7 @@ class MainActivity : Activity() {
 
         // Card 1: Settings, mode, Profiles and Start.
         val c1 = Ui.card(this)
-        c1.addView(Ui.button(this, "Настройки", 0, 0) { openSettings() }, Ui.lp(this, 0, 14))
+        c1.addView(Ui.button(this, getString(R.string.btn_settings), 0, 0) { openSettings() }, Ui.lp(this, 0, 14))
         modeSeg = Ui.segment(this, listOf("wg" to "WG", "raw" to "Raw"), mode) { key ->
             mode = key
             store.mode = key
@@ -139,12 +139,12 @@ class MainActivity : Activity() {
         c1.addView(modeSeg.view, Ui.lp(this, 0, 14))
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(Ui.button(this, "Профили", 0, 0) { openProfiles() }, Ui.weight(this, 1f, 10))
-        startBtn = Ui.button(this, "Старт", 0, 0) { onStartStop() }
+        row.addView(Ui.button(this, getString(R.string.btn_profiles), 0, 0) { openProfiles() }, Ui.weight(this, 1f, 10))
+        startBtn = Ui.button(this, getString(R.string.btn_start), 0, 0) { onStartStop() }
         row.addView(startBtn, Ui.weight(this, 1.3f))
         c1.addView(row, Ui.lp(this))
 
-        statusText = Ui.text(this, "Отключено", 14f, Ui.MUTED)
+        statusText = Ui.text(this, getString(R.string.state_off), 14f, Ui.MUTED)
         c1.addView(statusText, Ui.lp(this, 10, 0))
         root.addView(c1, Ui.lp(this, 0, 0))
 
@@ -152,11 +152,11 @@ class MainActivity : Activity() {
 
         // Logs: separate screens, like the old version.
         val logRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        logRow.addView(Ui.button(this, "Логи", 0, 0) { openLogs(false) }, Ui.weight(this, 1f, 10))
-        logRow.addView(Ui.button(this, "Debug логи", 0, 0) { openLogs(true) }, Ui.weight(this, 1f))
+        logRow.addView(Ui.button(this, getString(R.string.btn_logs), 0, 0) { openLogs(false) }, Ui.weight(this, 1f, 10))
+        logRow.addView(Ui.button(this, getString(R.string.btn_debug_logs), 0, 0) { openLogs(true) }, Ui.weight(this, 1f))
         root.addView(logRow, Ui.lp(this, 14, 0))
 
-        lastLog = Ui.text(this, "Логов пока нет", 12f, Ui.MUTED)
+        lastLog = Ui.text(this, getString(R.string.no_logs), 12f, Ui.MUTED)
         root.addView(lastLog, Ui.lp(this, 14, 0))
 
         val tp = Ui.card(this)
@@ -192,12 +192,12 @@ class MainActivity : Activity() {
             return
         }
         if (CairnLib.error != null) {
-            toast("Ядро не загрузилось: " + CairnLib.error)
+            toast(getString(R.string.core_not_loaded_prefix) + CairnLib.error)
             return
         }
         val list = store.profiles().filter { providerOf(it) == store.turnProvider }
         if (list.isEmpty()) {
-            toast(if (store.turnProvider == "wrtc") "Добавьте ссылку wRTC в Профилях" else "Добавьте сервер в Профилях")
+            toast(if (store.turnProvider == "wrtc") getString(R.string.need_wrtc_profile) else getString(R.string.need_profile))
             return
         }
         val names = list.map { it.name + "  ·  " + modeName(it.mode) }
@@ -214,9 +214,9 @@ class MainActivity : Activity() {
         lv.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_list_item_1, names)
         col.addView(lv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(260)))
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Выберите профиль")
+            .setTitle(getString(R.string.pick_profile))
             .setView(col)
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
             .create()
         lv.setOnItemClickListener { _, _, pos, _ ->
             dialog.dismiss()
@@ -228,7 +228,7 @@ class MainActivity : Activity() {
     /** Loads the chosen server into the screen, then starts it. TUN off runs the profile as a plain SOCKS5 proxy. */
     private fun startWith(p: Profile, tunOn: Boolean) {
         if (p.target.isBlank()) {
-            toast("У профиля не указан адрес")
+            toast(getString(R.string.profile_no_address))
             return
         }
         if (p.mode == "soar") {
@@ -282,28 +282,28 @@ class MainActivity : Activity() {
         val crash = listOf(SoarRunner.state(), CairnService.lastError).firstOrNull { it.startsWith("core crashed") } ?: ""
         if (crash.isNotEmpty() && crash != lastCrash) {
             lastCrash = crash
-            CrashLog.notify(this, "Cairn: ядро упало", crash)
+            CrashLog.notify(this, getString(R.string.crash_title), crash)
         }
         val running = CairnService.running || SoarRunner.isRunning()
         val st = CairnService.status()
         val connected = running && st?.optString("state", "") == "connected"
-        startBtn.text = if (running) "Остановить" else "Старт"
+        startBtn.text = if (running) getString(R.string.btn_stop) else getString(R.string.btn_start)
         lastLog.text = lastLogLine()
 
         val err = CairnService.lastError
         statusText.text = when {
-            CairnLib.error != null -> "Ядро не загрузилось"
-            SoarRunner.isRunning() -> "Soar запущен · 127.0.0.1:9334"
+            CairnLib.error != null -> getString(R.string.core_not_loaded)
+            SoarRunner.isRunning() -> getString(R.string.soar_running)
             connected -> {
                 val since = if (CairnService.connectedAt == 0L) 0L
                     else android.os.SystemClock.elapsedRealtime() - CairnService.connectedAt
-                "Подключено " + CairnService.fmtElapsed(since) +
+                getString(R.string.connected_prefix) + CairnService.fmtElapsed(since) +
                     " • ↑ " + CairnService.fmtBytes(st?.optLong("bytes_up", 0L) ?: 0L) +
                     " ↓ " + CairnService.fmtBytes(st?.optLong("bytes_down", 0L) ?: 0L)
             }
-            running -> "Подключение… · " + modeName(mode)
+            running -> getString(R.string.connecting_prefix) + modeName(mode)
             err.isNotEmpty() -> err
-            else -> "Отключено"
+            else -> getString(R.string.state_off)
         }
     }
 
@@ -319,10 +319,10 @@ class MainActivity : Activity() {
 
     /** Newest log line, shown under the log buttons so the screen is not empty. */
     private fun lastLogLine(): String {
-        if (CairnLib.error != null) return "Ядро не загрузилось"
+        if (CairnLib.error != null) return getString(R.string.core_not_loaded)
         return try {
             val arr = org.json.JSONArray(Cairn.logsJson() ?: "[]")
-            if (arr.length() == 0) "Логов пока нет" else arr.optJSONObject(arr.length() - 1)?.optString("line", "") ?: ""
+            if (arr.length() == 0) getString(R.string.no_logs) else arr.optJSONObject(arr.length() - 1)?.optString("line", "") ?: ""
         } catch (t: Throwable) {
             ""
         }

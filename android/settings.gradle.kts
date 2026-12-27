@@ -6,3 +6,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Cairn"
 include(":app")
+include(":m3")

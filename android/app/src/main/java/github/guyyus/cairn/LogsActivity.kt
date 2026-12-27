@@ -64,7 +64,7 @@ class LogsActivity : Activity() {
         }
         scroll = ScrollView(this).apply { addView(text) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.button(this, "Очистить", 0, 0) { clearView() }, Ui.lp(this, 8, 8))
+        col.addView(Ui.button(this, getString(R.string.btn_clear), 0, 0) { clearView() }, Ui.lp(this, 8, 8))
         col.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(col)
     }
@@ -80,8 +80,8 @@ class LogsActivity : Activity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(0, MENU_COPY, 0, "Копировать")
-        menu.add(0, MENU_SAVE, 1, "Сохранить в Загрузки")
+        menu.add(0, MENU_COPY, 0, getString(R.string.menu_copy))
+        menu.add(0, MENU_SAVE, 1, getString(R.string.menu_save))
         return true
     }
 
@@ -94,15 +94,15 @@ class LogsActivity : Activity() {
             MENU_COPY -> {
                 val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("cairn-logs", text.text))
-                Toast.makeText(this, "Логи скопированы", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.logs_copied), Toast.LENGTH_SHORT).show()
                 true
             }
             MENU_SAVE -> {
                 try {
                     val where = saveLogFile(this, text.text.toString())
-                    Toast.makeText(this, "Сохранено: $where", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, getString(R.string.logs_saved, where), Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
-                    Toast.makeText(this, "Не удалось сохранить", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.logs_save_failed), Toast.LENGTH_SHORT).show()
                 }
                 true
             }
@@ -132,7 +132,7 @@ class LogsActivity : Activity() {
 
     private fun refresh() {
         CairnLib.error?.let {
-            text.text = "Ядро не загрузилось: $it"
+            text.text = getString(R.string.core_not_loaded_fmt, it)
             return
         }
         val raw = try { Cairn.logsJson() } catch (t: Throwable) { null } ?: "[]"
@@ -157,7 +157,7 @@ class LogsActivity : Activity() {
             sb.setSpan(ForegroundColorSpan(colorFor(level)), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         if (sb.isEmpty()) {
-            sb.append("Логов пока нет")
+            sb.append(getString(R.string.no_logs))
             sb.setSpan(ForegroundColorSpan(C_DEBUG), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         val out = sb.toString()

@@ -57,7 +57,7 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(Ui.text(this, "Настройки", 24f, Ui.TEXT, true), Ui.weight(this, 1f))
+        top.addView(Ui.text(this, getString(R.string.btn_settings), 24f, Ui.TEXT, true), Ui.weight(this, 1f))
         top.addView(TextView(this).apply {
             text = "✕"
             textSize = 24f
@@ -71,8 +71,8 @@ class SettingsActivity : Activity() {
         // Connection.
         val cc = Ui.card(this)
 
-        cc.addView(heading("Режим подключения"), Ui.lp(this, 16, 6))
-        cc.addView(muted("Оба варианта — полноценный VPN (весь трафик через туннель), отличается только транспортный протокол. WireGuard — основной, проверенный. Raw — без WireGuard вообще, эксперимент. SOCKS5 — без VPN-разрешения, прокси вручную."))
+        cc.addView(heading(getString(R.string.conn_mode)), Ui.lp(this, 16, 6))
+        cc.addView(muted(getString(R.string.conn_mode_note)))
         cc.addView(Ui.segment(this, listOf("wg" to "WG", "raw" to "Raw", "proxy" to "SOCKS5"), store.mode) { key ->
             store.mode = key
             rawBox.visibility = if (key == "raw") View.VISIBLE else View.GONE
@@ -80,9 +80,9 @@ class SettingsActivity : Activity() {
         }.view, Ui.lp(this, 10, 0))
 
         rawBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        rawBox.addView(pink("Требует сервер, собранный с -listen-raw. Несовместим со старыми серверами — если Raw не подключается, используйте режим WG."), Ui.lp(this, 10, 6))
+        rawBox.addView(pink(getString(R.string.raw_note)), Ui.lp(this, 10, 6))
         rawBox.addView(EditText(this).apply {
-            hint = "Порт сервера (-listen-raw), например 56003"
+            hint = getString(R.string.raw_port_hint)
             inputType = InputType.TYPE_CLASS_NUMBER
             setTextColor(Ui.TEXT)
             setHintTextColor(Ui.MUTED)
@@ -98,7 +98,7 @@ class SettingsActivity : Activity() {
         cc.addView(rawBox)
 
         socksBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        socksBox.addView(muted("Локальный адрес прокси"), Ui.lp(this, 10, 4))
+        socksBox.addView(muted(getString(R.string.socks_addr)), Ui.lp(this, 10, 4))
         socksBox.addView(EditText(this).apply {
             setText(store.listenAddr)
             setTextColor(Ui.TEXT)
@@ -111,15 +111,15 @@ class SettingsActivity : Activity() {
         socksBox.visibility = if (store.mode == "proxy") View.VISIBLE else View.GONE
         cc.addView(socksBox)
 
-        cc.addView(muted("Смена режима — после отключения туннеля"), Ui.lp(this, 12, 0))
+        cc.addView(muted(getString(R.string.mode_change_note)), Ui.lp(this, 12, 0))
 
-        cc.addView(heading("TURN-транспорт"), Ui.lp(this, 14, 6))
+        cc.addView(heading(getString(R.string.turn_transport)), Ui.lp(this, 14, 6))
         cc.addView(Ui.segment(this, listOf("udp" to "UDP", "tcp" to "TCP"), store.turnTransport) { key ->
             store.turnTransport = key
         }.view, Ui.lp(this))
-        cc.addView(muted("Помогает, если провайдер душит UDP (например, Ростелеком)."), Ui.lp(this, 6, 0))
+        cc.addView(muted(getString(R.string.turn_transport_note)), Ui.lp(this, 6, 0))
         cc.addView(EditText(this).apply {
-            hint = "Свои TURN-IP (необязательно)"
+            hint = getString(R.string.turn_ip_hint)
             minLines = 2
             gravity = Gravity.TOP
             setTextColor(Ui.TEXT)
@@ -129,27 +129,27 @@ class SettingsActivity : Activity() {
             setPadding(dp(12), dp(10), dp(12), dp(10))
             setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) store.turnIps = text.toString().trim() }
         }, Ui.lp(this, 10, 0))
-        cc.addView(muted("Вместо адресов, которые выдаёт VK. Через запятую, порт можно не указывать."), Ui.lp(this, 6, 0))
+        cc.addView(muted(getString(R.string.turn_ip_note)), Ui.lp(this, 6, 0))
         root.addView(cc, Ui.lp(this, 14, 0))
 
 
         // Network.
         val cn = Ui.card(this)
-        cn.addView(heading("Сеть"), Ui.lp(this, 0, 8))
-        cn.addView(heading("DNS для VK"), Ui.lp(this, 0, 4))
-        cn.addView(muted("Резолв login.vk.ru и api.vk.me при подключении. Если выбранный DNS не отвечает, используется DNS вашей сети (оператора или Wi-Fi)."))
-        cn.addView(muted("Провайдер DNS"), Ui.lp(this, 10, 4))
+        cn.addView(heading(getString(R.string.network)), Ui.lp(this, 0, 8))
+        cn.addView(heading(getString(R.string.dns_vk)), Ui.lp(this, 0, 4))
+        cn.addView(muted(getString(R.string.dns_vk_note)))
+        cn.addView(muted(getString(R.string.dns_provider)), Ui.lp(this, 10, 4))
         val dnsKeys = listOf("yandex", "system")
-        cn.addView(spinner(listOf("Яндекс DNS", "DNS сети (оператора)"), dnsKeys.indexOf(store.dnsProvider).coerceAtLeast(0)) { i ->
+        cn.addView(spinner(listOf(getString(R.string.dns_yandex), getString(R.string.dns_network)), dnsKeys.indexOf(store.dnsProvider).coerceAtLeast(0)) { i ->
             store.dnsProvider = dnsKeys[i]
         }, Ui.lp(this))
-        cn.addView(muted(if (store.dnsProvider == "yandex") "77.88.8.8 · 77.88.8.1 · UDP :53" else "DNS из настроек сети"), Ui.lp(this, 4, 0))
-        cn.addView(Ui.button(this, "Проверить DNS", Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { checkDns() }, Ui.lp(this, 10, 0))
+        cn.addView(muted(if (store.dnsProvider == "yandex") "77.88.8.8 · 77.88.8.1 · UDP :53" else getString(R.string.dns_from_network)), Ui.lp(this, 4, 0))
+        cn.addView(Ui.button(this, getString(R.string.btn_check_dns), Ui.BTN, Ui.TEXT, Ui.BTN_LINE) { checkDns() }, Ui.lp(this, 10, 0))
         cn.addView(dnsNote(), Ui.lp(this, 8, 0))
 
         cn.addView(switchRow(
-            "Автообновление обхода",
-            "Каждые 20 мин перерезолвить домены. Если IP сменились — кратко пересоберёт VPN (может рвать игру/звонки).",
+            getString(R.string.auto_refresh),
+            getString(R.string.auto_refresh_note),
             store.autoBypass
         ) { store.autoBypass = it }, Ui.lp(this, 16, 0))
 
@@ -157,26 +157,26 @@ class SettingsActivity : Activity() {
 
         // Reliability: reconnect, threads, log clearing, connection test.
         val cr = Ui.card(this)
-        cr.addView(heading("Надёжность"), Ui.lp(this, 0, 6))
+        cr.addView(heading(getString(R.string.reliability)), Ui.lp(this, 0, 6))
         cr.addView(switchRow(
-            "Переподключаться при ошибке",
-            "Если подключение оборвалось, Cairn пробует снова через несколько секунд",
+            getString(R.string.auto_reconnect),
+            getString(R.string.auto_reconnect_note),
             store.autoReconnect
         ) { store.autoReconnect = it }, Ui.lp(this, 6, 0))
         cr.addView(switchRow(
-            "Очищать логи при запуске",
-            "Экран логов показывает только строки с текущего подключения",
+            getString(R.string.clear_logs_start),
+            getString(R.string.clear_logs_note),
             store.clearLogsOnStart
         ) { store.clearLogsOnStart = it }, Ui.lp(this, 12, 0))
 
-        val threadsLabel = Ui.text(this, "Потоков: " + store.threads, 15f, Ui.TEXT)
+        val threadsLabel = Ui.text(this, getString(R.string.threads_prefix) + store.threads, 15f, Ui.TEXT)
         cr.addView(threadsLabel, Ui.lp(this, 14, 0))
         cr.addView(android.widget.SeekBar(this).apply {
             max = 39
             progress = store.threads - 1
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, fromUser: Boolean) {
-                    threadsLabel.text = "Потоков: " + (p + 1)
+                    threadsLabel.text = getString(R.string.threads_prefix) + (p + 1)
                     if (fromUser) store.threads = p + 1
                 }
 
@@ -184,7 +184,7 @@ class SettingsActivity : Activity() {
                 override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
             })
         }, Ui.lp(this, 4, 0))
-        cr.addView(muted("Рекомендуем 18–36. Применяется при следующем подключении."), Ui.lp(this, 4, 0))
+        cr.addView(muted(getString(R.string.threads_note)), Ui.lp(this, 4, 0))
 
         root.addView(cr, Ui.lp(this, 14, 0))
 
@@ -196,8 +196,8 @@ class SettingsActivity : Activity() {
         root.addView(ct, Ui.lp(this, 14, 0))
 
         val cl = Ui.card(this)
-        cl.addView(heading("Язык / Language"), Ui.lp(this, 0, 6))
-        cl.addView(Ui.segment(this, listOf("auto" to "Авто", "ru" to "Русский", "en" to "English"), store.lang) { key ->
+        cl.addView(heading(getString(R.string.language_heading)), Ui.lp(this, 0, 6))
+        cl.addView(Ui.segment(this, listOf("auto" to getString(R.string.lang_auto), "ru" to getString(R.string.lang_ru), "en" to "English"), store.lang) { key ->
             if (key != store.lang) {
                 store.lang = key
                 recreate()
@@ -207,10 +207,10 @@ class SettingsActivity : Activity() {
 
         // About.
         val ca = Ui.card(this)
-        ca.addView(heading("О приложении"), Ui.lp(this, 0, 6))
+        ca.addView(heading(getString(R.string.about)), Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, getString(R.string.profile_sources_btn), 0, 0) { showProfileSources() }, Ui.lp(this, 0, 6))
-        ca.addView(Ui.text(this, "Cairn " + MainActivity.APP_VERSION + " · ядро " + MainActivity.CORE_VERSION, 16f, Ui.TEXT, true), Ui.lp(this, 0, 4))
-        ca.addView(muted("Основан на qWDTT (SpaceNeuroX/proxy-turn-vk-android), форк amurcanov. Порт на Android 4 и 5: GuYyus."), Ui.lp(this, 0, 10))
+        ca.addView(Ui.text(this, "Cairn " + MainActivity.APP_VERSION + getString(R.string. core_label) + MainActivity.CORE_VERSION, 16f, Ui.TEXT, true), Ui.lp(this, 0, 4))
+        ca.addView(muted(getString(R.string.about_credits)), Ui.lp(this, 0, 10))
         ca.addView(Ui.button(this, "GitHub", 0, 0) { openUrl(GITHUB) }, Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, "Telegram Cairn", 0, 0) { openUrl(TELEGRAM_CAIRN) }, Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, "Telegram DarkBit", 0, 0) { openUrl(TELEGRAM_DARKBIT) }, Ui.lp(this, 0, 6))
@@ -231,7 +231,7 @@ class SettingsActivity : Activity() {
     // ---------------- small view helpers ----------------
 
     /** DNS note, shown only while the tunnel is running. */
-    private fun dnsNote(): TextView = pink("Перезапустите туннель, чтобы применить DNS.").also { dnsNotes.add(it) }
+    private fun dnsNote(): TextView = pink(getString(R.string.dns_restart_note)).also { dnsNotes.add(it) }
 
     private fun heading(s: String): TextView = Ui.text(this, s, 17f, Ui.TEXT, true)
 
@@ -278,17 +278,17 @@ class SettingsActivity : Activity() {
         if (addr.contains(':') && port != null && port in 1..65535) {
             store.listenAddr = addr
         } else {
-            toast("Формат: адрес:порт, например 127.0.0.1:9334")
+            toast(getString(R.string.format_hint))
         }
     }
 
     /** Resolves login.vk.ru through the chosen DNS. */
     private fun checkDns() {
-        toast("Проверяем DNS…")
+        toast(getString(R.string.checking_dns))
         Thread {
             val ip = try { ProfileParser.resolve("login.vk.ru") } catch (t: Throwable) { null }
             ui.post {
-                toast(if (ip != null) "DNS отвечает: login.vk.ru → $ip" else "DNS не отвечает")
+                toast(if (ip != null) getString(R.string.dns_ok_fmt, ip) else getString(R.string.dns_no_answer))
             }
         }.start()
     }
@@ -355,7 +355,7 @@ class SettingsActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (e: Exception) {
-            toast("Нет приложения для этой ссылки")
+            toast(getString(R.string.no_app_for_link))
         }
     }
 

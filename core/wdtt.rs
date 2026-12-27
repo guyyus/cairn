@@ -3925,7 +3925,7 @@ pub fn connect_links(
 fn run_wrtc_session(link_str: &str, listen: &str, device_id: &str) -> Result<(), String> {
     let cfg = crate::wrtc_link::parse(link_str).ok_or("неверная ссылка wRTC")?;
     core::log_info(format!("wRTC: комната {}", cfg.room));
-    let room = crate::room_turn::fetch_ktalk(&cfg.room, 20)?;
+    let room = crate::room_turn::fetch_room(&cfg.room, 20)?;
     let turns: Vec<crate::wrtc_proto::TurnSpec> = room
         .udp
         .iter()

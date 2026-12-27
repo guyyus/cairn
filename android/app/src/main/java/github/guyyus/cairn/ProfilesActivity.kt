@@ -41,14 +41,14 @@ class ProfilesActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        top.addView(Ui.text(this, "Профили", 24f, Ui.TEXT, true), Ui.weight(this, 1f))
-        top.addView(Ui.button(this, "Назад", 0, 0) { finish() }, Ui.wrap(this, 0))
+        top.addView(Ui.text(this, getString(R.string.btn_profiles), 24f, Ui.TEXT, true), Ui.weight(this, 1f))
+        top.addView(Ui.button(this, getString(R.string.btn_back), 0, 0) { finish() }, Ui.wrap(this, 0))
         root.addView(top, Ui.lp(this, 0, 14))
 
         val imp = Ui.card(this)
-        imp.addView(Ui.text(this, "Импорт", 17f, Ui.TEXT, true), Ui.lp(this, 0, 6))
+        imp.addView(Ui.text(this, getString(R.string.import_title), 17f, Ui.TEXT, true), Ui.lp(this, 0, 6))
         imp.addView(
-            Ui.text(this, "Ссылки qwdtt://, wdtt://, cairn:// или пароль@ip. Можно несколько, через пробел или с новой строки.", 13f, Ui.MUTED),
+            Ui.text(this, getString(R.string.import_hint), 13f, Ui.MUTED),
             Ui.lp(this)
         )
         importInput = EditText(this).apply {
@@ -57,18 +57,18 @@ class ProfilesActivity : Activity() {
             textSize = 14f
         }
         imp.addView(importInput, Ui.lp(this, 8, 0))
-        imp.addView(Ui.button(this, "Импортировать", 0, 0) { doImport() }, Ui.lp(this, 8, 0))
+        imp.addView(Ui.button(this, getString(R.string.btn_import), 0, 0) { doImport() }, Ui.lp(this, 8, 0))
         importMsg = Ui.text(this, "", 13f, Ui.MUTED)
         imp.addView(importMsg, Ui.lp(this, 6, 0))
         root.addView(imp, Ui.lp(this, 0, 0))
 
-        testBtn = Ui.button(this, "Проверить все через туннель", 0, 0) { testAll() }
+        testBtn = Ui.button(this, getString(R.string.btn_test_all), 0, 0) { testAll() }
         root.addView(testBtn, Ui.lp(this, 14, 0))
         resultView = Ui.text(this, "", 13f, Ui.MUTED)
         root.addView(resultView, Ui.lp(this, 6, 0))
 
         val list = Ui.card(this)
-        list.addView(Ui.text(this, "Серверы", 17f, Ui.TEXT, true), Ui.lp(this, 0, 6))
+        list.addView(Ui.text(this, getString(R.string.servers_title), 17f, Ui.TEXT, true), Ui.lp(this, 0, 6))
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         list.addView(listBox, Ui.lp(this))
         root.addView(list, Ui.lp(this, 14, 0))
@@ -81,7 +81,7 @@ class ProfilesActivity : Activity() {
         listBox.removeAllViews()
         val all = store.profiles()
         if (all.isEmpty()) {
-            listBox.addView(Ui.text(this, "Серверов пока нет. Вставьте ссылку выше и нажмите «Импортировать».", 13f, Ui.MUTED))
+            listBox.addView(Ui.text(this, getString(R.string.no_servers), 13f, Ui.MUTED))
             return
         }
         for ((i, p) in all.withIndex()) {
@@ -90,7 +90,7 @@ class ProfilesActivity : Activity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             row.addView(Ui.text(this, p.name, 16f, Ui.TEXT), Ui.weight(this, 1f, 8))
-            row.addView(Ui.button(this, "Удалить", 0, 0) { confirmDelete(i) }, Ui.wrap(this, 0))
+            row.addView(Ui.button(this, getString(R.string.btn_delete), 0, 0) { confirmDelete(i) }, Ui.wrap(this, 0))
             listBox.addView(row, Ui.lp(this, 0, 8))
         }
     }
@@ -98,32 +98,32 @@ class ProfilesActivity : Activity() {
     private fun confirmDelete(index: Int) {
         val name = store.profiles().getOrNull(index)?.name ?: return
         AlertDialog.Builder(this)
-            .setTitle("Удалить сервер «$name»?")
-            .setPositiveButton("Удалить") { _, _ ->
+            .setTitle(getString(R.string.delete_title_fmt, name))
+            .setPositiveButton(getString(R.string.btn_delete)) { _, _ ->
                 store.removeProfile(index)
                 renderProfiles()
             }
-            .setNegativeButton("Отмена", null)
+            .setNegativeButton(getString(R.string.btn_cancel), null)
             .show()
     }
 
     private fun doImport() {
         val text = importInput.text.toString()
         if (text.isBlank()) {
-            importMsg.text = "Вставьте хотя бы одну ссылку"
+            importMsg.text = getString(R.string.paste_one)
             return
         }
-        importMsg.text = "Определяем адреса…"
+        importMsg.text = getString(R.string.resolving)
         Thread {
             val msg = try {
                 val res = ProfileParser.parse(text)
                 for (p in res.profiles) store.addProfile(p)
-                "Добавлено: " + res.profiles.size + ", пропущено: " + res.skipped +
+                getString(R.string.added_prefix) + res.profiles.size + getString(R.string.skipped_infix) + res.skipped +
                     res.reasons.joinToString("") { "\n" + it }
             } catch (t: Throwable) {
-                "Ошибка: " + t.javaClass.simpleName
+                getString(R.string.error_prefix) + t.javaClass.simpleName
             }
-            val done = msg.startsWith("Добавлено")
+            val done = msg.startsWith(getString(R.string.added_word))
             ui.post {
                 importMsg.text = msg
                 if (done) importInput.setText("")
@@ -135,12 +135,12 @@ class ProfilesActivity : Activity() {
     /** Tests every profile one at a time: start it through the tunnel (SOCKS mode), send an HTTP request, stop. */
     private fun testAll() {
         if (CairnService.running) {
-            toast("Сначала остановите туннель")
+            toast(getString(R.string.stop_first))
             return
         }
         val list = store.profiles()
         if (list.isEmpty()) {
-            toast("Серверов нет")
+            toast(getString(R.string.no_servers_short))
             return
         }
         testBtn.isEnabled = false
@@ -149,10 +149,10 @@ class ProfilesActivity : Activity() {
             val lines = ArrayList<String>()
             for (p in list) {
                 if (p.mode == "soar") {
-                    lines.add(p.name + " — Soar: проверка пока не поддерживается")
+                    lines.add(p.name + getString(R.string. soar_test_unsupported))
                     continue
                 }
-                ui.post { resultView.text = "Проверяем: " + p.name }
+                ui.post { resultView.text = getString(R.string.checking_prefix) + p.name }
                 lines.add(p.name + " — " + testOne(p))
                 val snapshot = lines.joinToString("\n")
                 ui.post { resultView.text = snapshot }
@@ -179,7 +179,7 @@ class ProfilesActivity : Activity() {
         if (!connected) {
             val why = CairnService.lastError
             stopTunnel()
-            return "не подключился" + (if (why.isNotEmpty()) " (" + why + ")" else "")
+            return getString(R.string.not_connected) + (if (why.isNotEmpty()) " (" + why + ")" else "")
         }
         val t0 = System.currentTimeMillis()
         val code = try {
@@ -189,7 +189,7 @@ class ProfilesActivity : Activity() {
         }
         val ms = System.currentTimeMillis() - t0
         stopTunnel()
-        return if (code == 204 || code == 200) "HTTP " + code + ", " + ms + " мс" else "нет ответа (HTTP " + code + ")"
+        return if (code == 204 || code == 200) "HTTP " + code + ", " + ms + getString(R.string.ms_suffix) else getString(R.string.no_response_prefix) + code + ")"
     }
 
     private fun stopTunnel() {
