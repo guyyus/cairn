@@ -53,7 +53,7 @@
     <string name="error_prefix">Error: </string>
     <string name="stop_first">Stop the tunnel first</string>
     <string name="no_servers_short">No servers</string>
-    <string name=" soar_test_unsupported"> — Soar: testing is not supported yet</string>
+    <string name="soar_test_unsupported"> — Soar: testing is not supported yet</string>
     <string name="checking_prefix">Checking: </string>
     <string name="not_connected">not connected</string>
     <string name="ms_suffix"> ms</string>
@@ -89,7 +89,7 @@
     <string name="lang_auto">Auto</string>
     <string name="lang_ru">Русский</string>
     <string name="about">About</string>
-    <string name=" core_label"> · core </string>
+    <string name="core_label"> · core </string>
     <string name="about_credits">Based on qWDTT (SpaceNeuroX/proxy-turn-vk-android), fork by amurcanov. Android 4 and 5 port: GuYyus.</string>
     <string name="dns_restart_note">Restart the tunnel to apply DNS.</string>
     <string name="format_hint">Format: address:port, for example 127.0.0.1:9334</string>

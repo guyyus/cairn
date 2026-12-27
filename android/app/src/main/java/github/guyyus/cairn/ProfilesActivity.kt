@@ -149,7 +149,7 @@ class ProfilesActivity : Activity() {
             val lines = ArrayList<String>()
             for (p in list) {
                 if (p.mode == "soar") {
-                    lines.add(p.name + getString(R.string. soar_test_unsupported))
+                    lines.add(p.name + getString(R.string.soar_test_unsupported))
                     continue
                 }
                 ui.post { resultView.text = getString(R.string.checking_prefix) + p.name }

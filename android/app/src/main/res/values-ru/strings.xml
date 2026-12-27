@@ -46,7 +46,7 @@
     <string name="error_prefix">Ошибка: </string>
     <string name="stop_first">Сначала остановите туннель</string>
     <string name="no_servers_short">Серверов нет</string>
-    <string name=" soar_test_unsupported"> — Soar: проверка пока не поддерживается</string>
+    <string name="soar_test_unsupported"> — Soar: проверка пока не поддерживается</string>
     <string name="checking_prefix">Проверяем: </string>
     <string name="not_connected">не подключился</string>
     <string name="ms_suffix"> мс</string>
@@ -82,7 +82,7 @@
     <string name="lang_auto">Авто</string>
     <string name="lang_ru">Русский</string>
     <string name="about">О приложении</string>
-    <string name=" core_label"> · ядро </string>
+    <string name="core_label"> · ядро </string>
     <string name="about_credits">Основан на qWDTT (SpaceNeuroX/proxy-turn-vk-android), форк amurcanov. Порт на Android 4 и 5: GuYyus.</string>
     <string name="dns_restart_note">Перезапустите туннель, чтобы применить DNS.</string>
     <string name="format_hint">Формат: адрес:порт, например 127.0.0.1:9334</string>

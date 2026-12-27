@@ -209,7 +209,7 @@ class SettingsActivity : Activity() {
         val ca = Ui.card(this)
         ca.addView(heading(getString(R.string.about)), Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, getString(R.string.profile_sources_btn), 0, 0) { showProfileSources() }, Ui.lp(this, 0, 6))
-        ca.addView(Ui.text(this, "Cairn " + MainActivity.APP_VERSION + getString(R.string. core_label) + MainActivity.CORE_VERSION, 16f, Ui.TEXT, true), Ui.lp(this, 0, 4))
+        ca.addView(Ui.text(this, "Cairn " + MainActivity.APP_VERSION + getString(R.string.core_label) + MainActivity.CORE_VERSION, 16f, Ui.TEXT, true), Ui.lp(this, 0, 4))
         ca.addView(muted(getString(R.string.about_credits)), Ui.lp(this, 0, 10))
         ca.addView(Ui.button(this, "GitHub", 0, 0) { openUrl(GITHUB) }, Ui.lp(this, 0, 6))
         ca.addView(Ui.button(this, "Telegram Cairn", 0, 0) { openUrl(TELEGRAM_CAIRN) }, Ui.lp(this, 0, 6))
