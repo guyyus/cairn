@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.item
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -181,7 +180,7 @@ fun CairnApp(store: Store) {
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
-                                    startProfile(ctx, store, first, tunOn, { pending = it; vpnLauncher.launch(it) })
+                                    startProfile(ctx, store, first, tunOn, { p, intent -> pending = p; vpnLauncher.launch(intent) })
                                 }
                             }
                             refresh++
@@ -222,7 +221,7 @@ fun CairnApp(store: Store) {
                 items(list) { p ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable(enabled = !running) {
-                            startProfile(ctx, store, p, tunOn, { pending = it; vpnLauncher.launch(it) })
+                            startProfile(ctx, store, p, tunOn, { p, intent -> pending = p; vpnLauncher.launch(intent) })
                             refresh++
                         }
                     ) {
@@ -285,7 +284,7 @@ private fun SettingsPane(store: Store, modifier: Modifier, onProvider: () -> Uni
     }
 }
 
-private fun startProfile(ctx: Context, store: Store, p: Profile, tunOn: Boolean, askVpn: (Profile) -> Unit) {
+private fun startProfile(ctx: Context, store: Store, p: Profile, tunOn: Boolean, askVpn: (Profile, Intent) -> Unit) {
     if (p.target.isBlank()) {
         Toast.makeText(ctx, ctx.getString(R.string.profile_no_address), Toast.LENGTH_SHORT).show()
         return
@@ -298,7 +297,7 @@ private fun startProfile(ctx: Context, store: Store, p: Profile, tunOn: Boolean,
     if (tunOn && run.mode != "proxy") {
         val prep = VpnService.prepare(ctx)
         if (prep != null) {
-            askVpn(run)
+            askVpn(run, prep)
             return
         }
     }
