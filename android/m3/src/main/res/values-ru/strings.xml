@@ -6,4 +6,9 @@
     <string name="classic_ui">Классический экран</string>
     <string name="btn_ok">ОК</string>
     <string name="connecting_fallback">Подключение…</string>
+    <string name="tab_home">Главная</string>
+    <string name="tab_servers">Серверы</string>
+    <string name="tab_settings">Настройки</string>
+    <string name="tun_on_hint">Весь трафик идёт через туннель</string>
+    <string name="tun_off_hint">Только локальный прокси</string>
 </resources>

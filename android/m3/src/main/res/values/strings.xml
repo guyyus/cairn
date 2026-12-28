@@ -6,4 +6,9 @@
     <string name="classic_ui">Classic screen</string>
     <string name="btn_ok">OK</string>
     <string name="connecting_fallback">Connecting…</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_servers">Servers</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tun_on_hint">All apps go through the tunnel</string>
+    <string name="tun_off_hint">Local proxy only</string>
 </resources>
